@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>探探里山｜全學員生態觀測紀錄庫 & 生態書冊編印工作台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 45%, #f1f5f9 100%);
+            color: #0f172a;
+            min-height: 100vh;
+        }
+        .serif-title {
+            font-family: 'Noto Serif TC', 'Noto Sans TC', serif;
+        }
+        .folder-pill {
+            transition: all 0.18s ease;
+        }
+        .folder-pill.active {
+            background: linear-gradient(135deg, #14532d, #15803d);
+            color: #ffffff;
+            border-color: #14532d;
+            box-shadow: 0 6px 16px rgba(20, 83, 45, 0.24);
+        }
+        .obs-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .obs-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1);
+        }
+        @keyframes livePulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.35); opacity: 0.55; }
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: #10b981;
+            display: inline-block;
+            animation: livePulse 1.8s infinite;
+        }
+        /* 書冊排版與 A4 印刷最佳化 */
+        .booklet-sheet {
+            background: #ffffff;
+            border: 1px solid #d1fae5;
+            border-radius: 20px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+            overflow: hidden;
+        }
+        .booklet-entry-card {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 11mm;
+            }
+            body {
+                background: #ffffff !important;
+                padding-bottom: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .booklet-sheet {
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+            .booklet-cover-break {
+                page-break-after: always;
+                break-after: page;
+            }
+            .booklet-toc-break {
+                page-break-after: always;
+                break-after: page;
+            }
+            .booklet-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 10mm !important;
+            }
+        }
+    </style>
+</head>
+<body class="pb-16">
+    <!-- 頂部導覽列 -->
+    <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="eco_landscape.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-200 transition">
+                    ← 返回里山生態島導覽
+                </a>
+                <div>
+                    <h1 class="text-lg md:text-xl font-black text-emerald-950 flex items-center gap-2">
+                        <span>📖</span> 探探里山｜全學員觀測紀錄資料夾 & 書冊編印庫
+                    </h1>
+                    <p class="text-[11px] text-slate-500 font-medium">跨裝置自動彙整每位學習者觀測紀錄・一鍵排版印製 PDF 生態書冊・Canva 批量設計素材庫</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-sync-pending" onclick="syncAllPendingToCloud()" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition">
+                    ☁️ 補傳待同步紀錄 (<span id="pending-count">0</span>)
+                </button>
+                <button onclick="loadAllRecords(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+                    🔄 立即同步重新整理
+                </button>
+                <button onclick="openShareClassQrModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-xs transition">
+                    📱 學員課堂 QR
+                </button>
+                <button onclick="openCloudSetupModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-sm transition">
+                    <span id="cloud-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                    ⚙️ 雲端硬碟與金鑰設定
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 pt-6">
+        <!-- 全學員同步狀態與書冊／Canva 匯出儀表板 -->
+        <section class="no-print bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 md:p-5 mb-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="live-firestore-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-900 border border-emerald-200">
+                            <span class="live-dot"></span>
+                            <span id="live-firestore-text">📡 全學員跨裝置即時同步連線中（各手機確認後自動逐筆匯入本頁）</span>
+                        </span>
+                        <span id="cloud-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-600 border border-slate-200">
+                            📁 可選配 Google 雲端硬碟雙重備份
+                        </span>
+                        <a id="link-drive-folder" href="#" target="_blank" rel="noopener" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+                            📁 開啟 Google 雲端硬碟資料夾 ↗
+                        </a>
+                        <a id="link-drive-sheet" href="#" target="_blank" rel="noopener" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100">
+                            📊 開啟 Canva 連動 Google 試算表 ↗
+                        </a>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        每位學習者在手機端「里山生態島 ➜ 📷 我的觀測」拍照並完成 iNaturalist 比對確認後，系統皆會<b>自動跨裝置逐筆回傳至本頁</b>。您可隨時點選右方<b>「📖 書冊排版 & 印製 PDF」</b>一鍵生成含封面、總目錄與逐筆圖鑑頁的生態書冊，或打包匯入 <b>Canva</b> 深度編排！
+                    </p>
+                </div>
+
+                <!-- 書冊製作 & Canva 專用匯出按鈕群 -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button onclick="switchToBookletStudio(false)" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-black text-xs shadow-md transition flex items-center gap-1.5">
+                        📖 書冊排版 & 印製 PDF
+                    </button>
+                    <button onclick="exportFolderZip()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5">
+                        📦 下載書冊素材包 (.zip 照片+文稿+CSV)
+                    </button>
+                    <button onclick="exportCanvaCsv()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5">
+                        🎨 Canva CSV
+                    </button>
+                    <button onclick="exportRecordsJson()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition" title="匯出 JSON 備份檔">
+                        { } JSON
+                    </button>
+                </div>
+            </div>
+
+            <!-- 統計摘要小卡 -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
+                <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-emerald-700">📸 逐筆觀測紀錄總數</div>
+                    <div id="stat-total" class="text-2xl font-black text-emerald-950 mt-0.5">0</div>
+                </div>
+                <div class="bg-sky-50/70 border border-sky-100 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-sky-700">🦋 累計不重複物種數</div>
+                    <div id="stat-species" class="text-2xl font-black text-sky-950 mt-0.5">0</div>
+                </div>
+                <div class="bg-amber-50/70 border border-amber-100 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-amber-700">🧑‍🎓 參與紀錄學習者數</div>
+                    <div id="stat-recorders" class="text-2xl font-black text-amber-950 mt-0.5">0</div>
+                </div>
+                <div class="bg-purple-50/70 border border-purple-100 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-purple-700">📡 跨裝置雲端已彙整筆數</div>
+                    <div id="stat-synced" class="text-2xl font-black text-purple-950 mt-0.5">0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 資料夾分類與檢視模式切換列 -->
+        <section class="no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-black text-slate-700">📁 書冊分冊／篩選依據：</span>
+                    <button id="grp-folder" onclick="setGroupBy('folder')" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">活動／場域資料夾</button>
+                    <button id="grp-recorder" onclick="setGroupBy('recorder')" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">紀錄者（每位學習者）</button>
+                    <button id="grp-date" onclick="setGroupBy('date')" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">觀測日期</button>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap flex-1 max-w-xl justify-end">
+                    <input id="search-input" type="text" oninput="renderAll()" placeholder="🔍 搜尋物種、學名、學習者、場域、筆記..." class="w-full sm:w-60 px-3.5 py-1.5 text-xs border border-slate-300 rounded-full focus:outline-none focus:border-emerald-600">
+                    <select id="view-layout" onchange="renderAll()" class="px-3.5 py-1.5 text-xs font-extrabold border border-emerald-300 rounded-full bg-emerald-50 text-emerald-950 cursor-pointer">
+                        <option value="cards">🖼️ 圖鑑照片卡檢視</option>
+                        <option value="table">📋 逐筆明細總表檢視 (Canva 欄位)</option>
+                        <option value="booklet">📖 生態書冊排版預覽 (含封面+目錄+內頁 PDF)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 動態資料夾清單 -->
+            <div id="folder-pills" class="flex flex-wrap gap-2 pt-2 border-t border-dashed border-slate-200"></div>
+        </section>
+
+        <!-- 觀測紀錄／書冊主展示區 -->
+        <section id="records-container"></section>
+    </main>
+
+    <!-- 編輯紀錄（供製作書冊與匯入 Canva 前潤飾文字）Modal -->
+    <div id="edit-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 bg-emerald-900 text-white font-black text-sm flex justify-between items-center">
+                <span>✏️ 校對與潤飾觀測紀錄（同步更新書冊與 Canva 欄位）</span>
+                <button onclick="closeEditModal()" class="text-lg leading-none text-emerald-100 hover:text-white">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-xs">
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">物種中文名</label>
+                        <input id="edit-species" type="text" class="w-full px-3 py-2 border rounded-lg font-bold">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">物種拉丁學名</label>
+                        <input id="edit-sci" type="text" class="w-full px-3 py-2 border rounded-lg italic">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">紀錄者（學習者姓名）</label>
+                        <input id="edit-recorder" type="text" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">活動名稱（書冊分冊）</label>
+                        <input id="edit-event" type="text" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">探索場域</label>
+                        <input id="edit-site" type="text" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">地點描述／GPS 座標</label>
+                        <input id="edit-location" type="text" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">學習者觀察筆記（將直接印製於生態書冊圖鑑內頁與 Canva 圖卡）</label>
+                    <textarea id="edit-notes" rows="3" class="w-full px-3 py-2 border rounded-lg" placeholder="記錄發現這個生物的微棲地環境、行為特徵或觀察心得..."></textarea>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t flex justify-between items-center gap-2">
+                <button onclick="deleteCurrentEditRecord()" class="px-3.5 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-bold text-xs">🗑️ 刪除此筆紀錄</button>
+                <div class="flex gap-2">
+                    <button onclick="closeEditModal()" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs">取消</button>
+                    <button onclick="saveEditedRecord()" class="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs">儲存並同步更新書冊庫</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 雲端資料夾與辨識金鑰設定 Modal -->
+    <div id="cloud-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 bg-gradient-to-r from-emerald-900 to-emerald-700 text-white font-black text-sm flex justify-between items-center">
+                <span>⚙️ 跨裝置同步狀態・Google 雲端硬碟備份 & AI 物種比對設定</span>
+                <button onclick="closeCloudSetupModal()" class="text-lg leading-none text-emerald-100 hover:text-white">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs leading-relaxed">
+                <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-sky-950">
+                    <div class="font-black text-sm mb-1">📡 內建全學員跨裝置即時回傳（預設已自動啟用，免設定！）</div>
+                    <p class="text-[11.5px] text-sky-900">
+                        本系統已預設串接探探里山雲端即時資料庫（Firestore `satoyama_observations`）。所有學習者使用各自手機在 <code>eco_landscape.html</code> 拍照並確認比對後，照片與觀測明細皆會<b>自動逐筆同步回本頁</b>，您無須任何額外設定即可隨時排版印製書冊！
+                    </p>
+                </div>
+
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-emerald-950">
+                    <div class="font-black text-sm mb-1">📁 選配：Google 雲端硬碟資料夾 & Canva 試算表雙重自動歸檔</div>
+                    <p class="text-[11.5px] text-emerald-800 mb-2">
+                        若您同時希望每張原圖自動存入您的 Google 雲端硬碟子資料夾與 Google 試算表，可將專案目錄下的 <code>google_apps_script_observations.gs</code> 部署至 Google Apps Script（選取「所有人」可存取），並將網址貼於下方：
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <input id="cfg-gas-url" type="url" placeholder="https://script.google.com/macros/s/....../exec (選填)" class="flex-1 min-w-[220px] px-3 py-2 border border-emerald-300 rounded-lg bg-white text-xs">
+                        <button onclick="testGasConnection()" class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold">測試連線</button>
+                    </div>
+                    <div id="gas-test-result" class="mt-2 text-[11px] font-bold"></div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                    <div class="font-black text-slate-800 text-sm">🔬 三合一物種拍照比對金鑰（選填，與里山生態島主頁共用）</div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">
+                            1️⃣ iNaturalist 官方視覺辨識 JWT Token（24 小時效期，可登入後於
+                            <a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener" class="text-emerald-700 underline">inaturalist.org/users/api_token</a> 複製）：
+                        </label>
+                        <input id="cfg-inat-jwt" type="password" placeholder="eyJhbGciOiJIUzUxMiJ9... (未填或過期時自動切換下方保底引擎)" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">
+                            2️⃣ Gemini 視覺辨識 API Key（免每 24 小時更新，自動辨識照片物種並串接 iNat 台灣圖庫雙重驗證）：
+                        </label>
+                        <input id="cfg-gemini-key" type="password" placeholder="AIzaSy... (選填；若兩者皆未填，仍可使用場域周邊 iNat 實況圖卡視覺比對)" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                    </div>
+                </div>
+
+                <details class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5">
+                    <summary class="font-black text-amber-900 cursor-pointer">📖 查看 Google Apps Script 1 分鐘部署步驟說明（選配）</summary>
+                    <ol class="list-decimal pl-5 mt-2 space-y-1 text-amber-950 text-[11.5px]">
+                        <li>以 <b>farmcmd@gmail.com</b> 開啟 <a href="https://script.google.com/" target="_blank" rel="noopener" class="underline font-bold">script.google.com</a>，點擊左上角「<b>＋ 新專案</b>」。</li>
+                        <li>打開本專案內的 <code>ESGT/google_apps_script_observations.gs</code>，全選複製並貼上取代編輯器內容，按儲存。</li>
+                        <li>點擊右上角「<b>部署</b>」➜「<b>新增部署作業</b>」➜ 類型選「<b>網頁應用程式</b>」。</li>
+                        <li>「執行身分」選「<b>我</b>」；「誰可以存取」請務必選「<b>所有人</b>」，點擊部署並核准雲端硬碟權限。</li>
+                        <li>複製產生的 <code>https://script.google.com/macros/s/.../exec</code> 網址貼回上方欄位並按儲存即可！</li>
+                    </ol>
+                </details>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+                <button onclick="closeCloudSetupModal()" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs">關閉</button>
+                <button onclick="saveCloudSetup()" class="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs">儲存設定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 課堂分享 QR Code Modal -->
+    <div id="class-qr-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+            <h3 class="text-base font-black text-emerald-950 mb-1">📱 學員課堂拍照觀測 QR Code</h3>
+            <p class="text-xs text-slate-500 mb-4">學員掃描進入「里山生態島 ➜ 📷 我的觀測」，每次確認上傳的紀錄都會即時自動傳回您的這台書冊頁！</p>
+            <div id="class-qr-box" class="flex justify-center my-3"></div>
+            <p id="class-qr-url" class="text-[10.5px] text-slate-400 break-all mb-4"></p>
+            <button onclick="closeShareClassQrModal()" class="w-full py-2.5 rounded-full bg-emerald-800 text-white font-bold text-xs">完成</button>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-900/95 text-white text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <script>
+        const OBS_IDB_NAME = 'SatoyamaObservationsDB';
+        const OBS_IDB_STORE = 'observations';
+        const OBS_META_LS_KEY = 'satoyama_my_observations_meta_v1';
+        const OBS_CONFIG_LS_KEY = 'satoyama_obs_cloud_config_v1';
+        const BOOKLET_META_LS_KEY = 'satoyama_booklet_meta_v1';
+
+        // ★ 與 eco_landscape.html 共用的跨裝置即時彙整雲端資料庫 (sustainable-tourism-65025)
+        const SATOYAMA_FB_CONFIG = {
+            apiKey: "AIzaSyCEH65YbNirj_IRmtsIJZS-HNEbsRBBsSQ",
+            authDomain: "sustainable-tourism-65025.firebaseapp.com",
+            projectId: "sustainable-tourism-65025",
+            storageBucket: "sustainable-tourism-65025.firebasestorage.app",
+            messagingSenderId: "781325465882",
+            appId: "1:781325465882:web:9435b02bd618f0c16814a3"
+        };
+        const SATOYAMA_OBS_COLLECTION = 'satoyama_observations';
+
+        let allRecords = [];
+        let firestoreRecordsMap = new Map();
+        let gasRecordsMap = new Map();
+        let localRecordsMap = new Map();
+        let firestoreUnsubscribe = null;
+        let _firestoreCtxPromise = null;
+
+        let groupByMode = 'folder'; // 'folder' | 'recorder' | 'date'
+        let selectedGroupValue = 'ALL';
+        let cloudLinks = { rootFolderUrl: '', spreadsheetUrl: '' };
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            clearTimeout(window._toastT);
+            window._toastT = setTimeout(() => el.classList.add('opacity-0'), 3200);
+        }
+
+        function escHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function pad3(n) {
+            return String(n).padStart(3, '0');
+        }
+
+        function loadCloudConfig() {
+            let cfg = { gasUrl: '', inatJwt: '', geminiKey: '' };
+            try {
+                const raw = localStorage.getItem(OBS_CONFIG_LS_KEY);
+                if (raw) cfg = { ...cfg, ...JSON.parse(raw) };
+            } catch (e) {}
+            try {
+                const sp = new URLSearchParams(window.location.search);
+                if (sp.get('gas_url')) {
+                    cfg.gasUrl = sp.get('gas_url').trim();
+                    localStorage.setItem(OBS_CONFIG_LS_KEY, JSON.stringify(cfg));
+                }
+            } catch (e) {}
+            return cfg;
+        }
+
+        function loadBookletMeta() {
+            const defaults = {
+                title: '探探里山・水里里山生態觀察實錄書冊',
+                subtitle: '微棲地復育探索 × iNaturalist 公民科學實地觀測圖鑑集',
+                org: '探探里山永續旅遊・山里共學團隊 編印',
+                preface: '本書冊逐筆收錄學習者於里山生態廊道實地踏查、親手拍攝並經 iNaturalist Taiwan 物種比對確認之珍貴觀察紀錄。每一張照片與筆記，皆見證了人與自然和諧共生的里山精神。',
+                sortOrder: 'chronological' // 'chronological' | 'newest' | 'species' | 'recorder'
+            };
+            try {
+                const raw = localStorage.getItem(BOOKLET_META_LS_KEY);
+                if (raw) return { ...defaults, ...JSON.parse(raw) };
+            } catch (e) {}
+            return defaults;
+        }
+
+        function saveBookletMetaField(field, value) {
+            const meta = loadBookletMeta();
+            meta[field] = value;
+            try { localStorage.setItem(BOOKLET_META_LS_KEY, JSON.stringify(meta)); } catch (e) {}
+            if (field === 'sortOrder') {
+                renderAll();
+            } else {
+                const targetEl = document.getElementById('bk-preview-' + field);
+                if (targetEl) targetEl.textContent = value;
+            }
+        }
+
+        // ================= Firestore 跨裝置即時連線與 REST 雙重備援 =================
+        async function getFirestoreCtx() {
+            if (!_firestoreCtxPromise) {
+                _firestoreCtxPromise = (async () => {
+                    const [
+                        { initializeApp, getApps },
+                        { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs }
+                    ] = await Promise.all([
+                        import('https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js')
+                    ]);
+                    const existing = getApps().find(a => a.name === 'satoyamaBookletApp');
+                    const app = existing || initializeApp(SATOYAMA_FB_CONFIG, 'satoyamaBookletApp');
+                    return { db: getFirestore(app), collection, doc, setDoc, deleteDoc, onSnapshot, getDocs };
+                })().catch(err => {
+                    _firestoreCtxPromise = null;
+                    throw err;
+                });
+            }
+            return _firestoreCtxPromise;
+        }
+
+        function buildFirestorePayload(r) {
+            return {
+                id: String(r.id),
+                timestamp: Number(r.timestamp || Date.now()),
+                obsDate: String(r.obsDate || ''),
+                obsTime: String(r.obsTime || ''),
+                recorder: String(r.recorder || '里山學習者'),
+                eventName: String(r.eventName || '山里共學'),
+                siteName: String(r.siteName || '水里里山探索'),
+                folderName: String(getRecordFolderName(r)),
+                locationText: String(r.locationText || ''),
+                lat: Number(r.lat || 0),
+                lng: Number(r.lng || 0),
+                speciesName: String(r.speciesName || ''),
+                scientificName: String(r.scientificName || ''),
+                conservationLevel: String(r.conservationLevel || '一般類'),
+                validHabitatsText: String(r.validHabitatsText || ''),
+                inatTaxonId: String(r.inatTaxonId || ''),
+                inatTaxonUrl: String(r.inatTaxonUrl || ''),
+                inatRefPhotoUrl: String(r.inatRefPhotoUrl || ''),
+                matchMethod: String(r.matchMethod || ''),
+                notes: String(r.notes || ''),
+                photoDataUrl: String(r.photoDataUrl || r.thumbDataUrl || ''),
+                driveDirectImageUrl: String(r.driveDirectImageUrl || ''),
+                driveViewUrl: String(r.driveViewUrl || ''),
+                updatedAt: Date.now()
+            };
+        }
+
+        function toFirestoreRestFields(obj) {
+            const fields = {};
+            Object.entries(obj).forEach(([k, v]) => {
+                if (typeof v === 'number' && Number.isFinite(v)) {
+                    fields[k] = Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+                } else if (typeof v === 'boolean') {
+                    fields[k] = { booleanValue: v };
+                } else {
+                    fields[k] = { stringValue: String(v ?? '') };
+                }
+            });
+            return { fields };
+        }
+
+        function fromFirestoreRestDoc(docObj) {
+            if (!docObj || !docObj.fields) return null;
+            const out = {};
+            Object.entries(docObj.fields).forEach(([k, valObj]) => {
+                if ('stringValue' in valObj) out[k] = valObj.stringValue;
+                else if ('integerValue' in valObj) out[k] = Number(valObj.integerValue);
+                else if ('doubleValue' in valObj) out[k] = Number(valObj.doubleValue);
+                else if ('booleanValue' in valObj) out[k] = Boolean(valObj.booleanValue);
+            });
+            if (!out.id && docObj.name) {
+                out.id = decodeURIComponent(docObj.name.split('/').pop());
+            }
+            return out.id ? out : null;
+        }
+
+        async function saveRecordToFirestore(r) {
+            if (!r || !r.id) return false;
+            const payload = buildFirestorePayload(r);
+            try {
+                const { db, doc, setDoc } = await getFirestoreCtx();
+                await setDoc(doc(db, SATOYAMA_OBS_COLLECTION, payload.id), payload, { merge: true });
+                return true;
+            } catch (sdkErr) {
+                try {
+                    const url = `https://firestore.googleapis.com/v1/projects/${SATOYAMA_FB_CONFIG.projectId}/databases/(default)/documents/${SATOYAMA_OBS_COLLECTION}/${encodeURIComponent(payload.id)}?key=${encodeURIComponent(SATOYAMA_FB_CONFIG.apiKey)}`;
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(toFirestoreRestFields(payload))
+                    });
+                    return res.ok;
+                } catch (e) {
+                    return false;
+                }
+            }
+        }
+
+        async function deleteRecordFromFirestore(id) {
+            if (!id) return false;
+            try {
+                const { db, doc, deleteDoc } = await getFirestoreCtx();
+                await deleteDoc(doc(db, SATOYAMA_OBS_COLLECTION, id));
+                return true;
+            } catch (sdkErr) {
+                try {
+                    const url = `https://firestore.googleapis.com/v1/projects/${SATOYAMA_FB_CONFIG.projectId}/databases/(default)/documents/${SATOYAMA_OBS_COLLECTION}/${encodeURIComponent(id)}?key=${encodeURIComponent(SATOYAMA_FB_CONFIG.apiKey)}`;
+                    const res = await fetch(url, { method: 'DELETE' });
+                    return res.ok;
+                } catch (e) {
+                    return false;
+                }
+            }
+        }
+
+        async function fetchFirestoreRecordsViaRest() {
+            const list = [];
+            let pageToken = '';
+            for (let page = 0; page < 5; page++) {
+                const url = `https://firestore.googleapis.com/v1/projects/${SATOYAMA_FB_CONFIG.projectId}/databases/(default)/documents/${SATOYAMA_OBS_COLLECTION}?pageSize=200&key=${encodeURIComponent(SATOYAMA_FB_CONFIG.apiKey)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`;
+                const res = await fetch(url);
+                if (!res.ok) break;
+                const data = await res.json();
+                (data.documents || []).forEach(d => {
+                    const parsed = fromFirestoreRestDoc(d);
+                    if (parsed) list.push(parsed);
+                });
+                if (!data.nextPageToken) break;
+                pageToken = data.nextPageToken;
+            }
+            return list;
+        }
+
+        async function startRealtimeFirestoreListener() {
+            const liveTxt = document.getElementById('live-firestore-text');
+            try {
+                const { db, collection, onSnapshot } = await getFirestoreCtx();
+                if (firestoreUnsubscribe) firestoreUnsubscribe();
+                firestoreUnsubscribe = onSnapshot(
+                    collection(db, SATOYAMA_OBS_COLLECTION),
+                    async (snap) => {
+                        const nextMap = new Map();
+                        snap.forEach(docSnap => {
+                            const d = docSnap.data() || {};
+                            const id = d.id || docSnap.id;
+                            nextMap.set(id, { ...d, id, firestoreSynced: true, cloudSynced: true });
+                        });
+                        firestoreRecordsMap = nextMap;
+                        if (liveTxt) {
+                            liveTxt.textContent = `📡 全學員跨裝置即時同步連線中（雲端書冊庫共 ${nextMap.size} 筆紀錄）`;
+                        }
+                        rebuildMergedRecordsAndRender();
+                        autoPushLocalUnsyncedToFirestore();
+                    },
+                    async () => {
+                        // 若 WebSocket 監聽受阻，退回 REST 讀取
+                        await pollFirestoreRestOnce();
+                    }
+                );
+            } catch (e) {
+                await pollFirestoreRestOnce();
+            }
+        }
+
+        async function pollFirestoreRestOnce() {
+            const liveTxt = document.getElementById('live-firestore-text');
+            try {
+                const list = await fetchFirestoreRecordsViaRest();
+                const nextMap = new Map();
+                list.forEach(d => {
+                    nextMap.set(d.id, { ...d, firestoreSynced: true, cloudSynced: true });
+                });
+                firestoreRecordsMap = nextMap;
+                if (liveTxt) {
+                    liveTxt.textContent = `📡 全學員雲端書冊庫已連線（共 ${nextMap.size} 筆紀錄）`;
+                }
+                rebuildMergedRecordsAndRender();
+                autoPushLocalUnsyncedToFirestore();
+            } catch (err) {
+                if (liveTxt) {
+                    liveTxt.textContent = '💾 目前離線：顯示本機快取觀測紀錄（恢復網路後自動同步全學員紀錄）';
+                }
+            }
+        }
+
+        let _autoPushingLocal = false;
+        async function autoPushLocalUnsyncedToFirestore() {
+            if (_autoPushingLocal) return;
+            _autoPushingLocal = true;
+            try {
+                for (const [id, rec] of localRecordsMap.entries()) {
+                    if (!firestoreRecordsMap.has(id)) {
+                        const ok = await saveRecordToFirestore(rec);
+                        if (ok) {
+                            rec.firestoreSynced = true;
+                            rec.cloudSynced = true;
+                            firestoreRecordsMap.set(id, { ...rec });
+                            await saveLocalRecord(rec);
+                        }
+                    }
+                }
+            } catch (e) {}
+            _autoPushingLocal = false;
+        }
+
+        // ================= 本機 IndexedDB 存取 =================
+        function openObsIdb() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(OBS_IDB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(OBS_IDB_STORE)) {
+                        db.createObjectStore(OBS_IDB_STORE, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function readLocalIdbRecords() {
+            let idbList = [];
+            try {
+                const db = await openObsIdb();
+                idbList = await new Promise((resolve) => {
+                    const tx = db.transaction(OBS_IDB_STORE, 'readonly');
+                    const req = tx.objectStore(OBS_IDB_STORE).getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                });
+            } catch (e) {}
+
+            let metaList = [];
+            try {
+                metaList = JSON.parse(localStorage.getItem(OBS_META_LS_KEY) || '[]');
+            } catch (e) {}
+
+            const map = new Map();
+            metaList.forEach(r => { if (r && r.id) map.set(r.id, r); });
+            idbList.forEach(r => { if (r && r.id) map.set(r.id, { ...(map.get(r.id) || {}), ...r }); });
+            return Array.from(map.values());
+        }
+
+        async function saveLocalRecord(rec) {
+            try {
+                const db = await openObsIdb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(OBS_IDB_STORE, 'readwrite');
+                    tx.objectStore(OBS_IDB_STORE).put(rec);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (e) {}
+
+            try {
+                const list = JSON.parse(localStorage.getItem(OBS_META_LS_KEY) || '[]');
+                const lite = { ...rec };
+                delete lite.photoDataUrl;
+                const idx = list.findIndex(x => x.id === rec.id);
+                if (idx >= 0) list[idx] = lite; else list.unshift(lite);
+                localStorage.setItem(OBS_META_LS_KEY, JSON.stringify(list));
+            } catch (e) {}
+            localRecordsMap.set(rec.id, rec);
+        }
+
+        async function removeLocalRecord(id) {
+            try {
+                const db = await openObsIdb();
+                await new Promise((resolve) => {
+                    const tx = db.transaction(OBS_IDB_STORE, 'readwrite');
+                    tx.objectStore(OBS_IDB_STORE).delete(id);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                });
+            } catch (e) {}
+            try {
+                const list = JSON.parse(localStorage.getItem(OBS_META_LS_KEY) || '[]').filter(x => x.id !== id);
+                localStorage.setItem(OBS_META_LS_KEY, JSON.stringify(list));
+            } catch (e) {}
+            localRecordsMap.delete(id);
+        }
+
+        function updateCloudHeaderStatus() {
+            const cfg = loadCloudConfig();
+            const dot = document.getElementById('cloud-dot');
+            const badge = document.getElementById('cloud-status-badge');
+            const fLink = document.getElementById('link-drive-folder');
+            const sLink = document.getElementById('link-drive-sheet');
+
+            if (cfg.gasUrl) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                badge.textContent = '☁️ 已啟用 Google 雲端硬碟雙重歸檔';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-600 border border-slate-200';
+                badge.textContent = '📁 可選配 Google 雲端硬碟備份';
+            }
+
+            if (cloudLinks.rootFolderUrl) {
+                fLink.href = cloudLinks.rootFolderUrl;
+                fLink.classList.remove('hidden');
+            }
+            if (cloudLinks.spreadsheetUrl) {
+                sLink.href = cloudLinks.spreadsheetUrl;
+                sLink.classList.remove('hidden');
+            }
+        }
+
+        function rebuildMergedRecordsAndRender() {
+            const merged = new Map();
+
+            // 1. 本機紀錄打底
+            localRecordsMap.forEach((r, id) => merged.set(id, { ...r }));
+
+            // 2. 合併全學員跨裝置 Firestore 即時紀錄（含壓縮實拍照）
+            firestoreRecordsMap.forEach((fr, id) => {
+                const prev = merged.get(id) || {};
+                merged.set(id, {
+                    ...prev,
+                    ...fr,
+                    photoDataUrl: fr.photoDataUrl || prev.photoDataUrl || '',
+                    thumbDataUrl: prev.thumbDataUrl || fr.thumbDataUrl || '',
+                    firestoreSynced: true,
+                    cloudSynced: true
+                });
+            });
+
+            // 3. 合併 Google Apps Script 雲端硬碟直連紀錄（若有設定）
+            gasRecordsMap.forEach((gr, id) => {
+                const prev = merged.get(id) || {};
+                merged.set(id, {
+                    ...prev,
+                    ...gr,
+                    photoDataUrl: prev.photoDataUrl || '',
+                    thumbDataUrl: prev.thumbDataUrl || '',
+                    driveSynced: true,
+                    cloudSynced: true
+                });
+            });
+
+            allRecords = Array.from(merged.values()).sort((a, b) => {
+                const ta = Number(a.timestamp) || Date.parse(`${a.obsDate || ''} ${a.obsTime || ''}`) || 0;
+                const tb = Number(b.timestamp) || Date.parse(`${b.obsDate || ''} ${b.obsTime || ''}`) || 0;
+                return tb - ta;
+            });
+
+            // 防止編輯書冊標題欄位時因背景快照重繪而失去輸入焦點
+            const activeId = document.activeElement?.id || '';
+            if (activeId.startsWith('bk-input-')) return;
+
+            renderAll();
+        }
+
+        async function loadAllRecords(showFeedback = false) {
+            updateCloudHeaderStatus();
+            const localRecs = await readLocalIdbRecords();
+            localRecordsMap = new Map();
+            localRecs.forEach(r => { if (r && r.id) localRecordsMap.set(r.id, r); });
+
+            // 啟動或刷新 Firestore 全學員即時監聽
+            if (!firestoreUnsubscribe) {
+                await startRealtimeFirestoreListener();
+            } else if (showFeedback) {
+                await pollFirestoreRestOnce();
+            }
+
+            const cfg = loadCloudConfig();
+            if (cfg.gasUrl) {
+                try {
+                    const res = await fetch(cfg.gasUrl + (cfg.gasUrl.includes('?') ? '&' : '?') + 'action=list&_t=' + Date.now());
+                    const data = await res.json();
+                    if (data && data.ok) {
+                        if (data.rootFolderUrl) cloudLinks.rootFolderUrl = data.rootFolderUrl;
+                        if (data.spreadsheetUrl) cloudLinks.spreadsheetUrl = data.spreadsheetUrl;
+                        updateCloudHeaderStatus();
+                        const nextGas = new Map();
+                        (data.records || []).forEach(cr => {
+                            if (cr && cr.id) nextGas.set(cr.id, cr);
+                        });
+                        gasRecordsMap = nextGas;
+                    }
+                } catch (err) {}
+            }
+
+            rebuildMergedRecordsAndRender();
+            if (showFeedback) {
+                showToast(`✅ 已同步最新全學員觀測紀錄（共 ${allRecords.length} 筆）`);
+            }
+        }
+
+        function getRecordFolderName(r) {
+            if (r.folderName) return r.folderName;
+            const ev = (r.eventName || '').trim();
+            const st = (r.siteName || '水里里山探索').trim();
+            return (ev ? `${ev}_${st}` : st).replace(/\s+/g, '_');
+        }
+
+        function getGroupKey(r) {
+            if (groupByMode === 'recorder') return r.recorder || '未具名學習者';
+            if (groupByMode === 'date') return r.obsDate || '未標註日期';
+            return getRecordFolderName(r);
+        }
+
+        function setGroupBy(mode) {
+            groupByMode = mode;
+            selectedGroupValue = 'ALL';
+            ['folder', 'recorder', 'date'].forEach(m => {
+                const btn = document.getElementById('grp-' + m);
+                if (btn) {
+                    btn.className = m === mode
+                        ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900'
+                        : 'px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+                }
+            });
+            renderAll();
+        }
+
+        function selectGroupFolder(val) {
+            selectedGroupValue = val;
+            renderAll();
+        }
+
+        function getFilteredRecords() {
+            const kw = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            return allRecords.filter(r => {
+                if (selectedGroupValue !== 'ALL' && getGroupKey(r) !== selectedGroupValue) return false;
+                if (!kw) return true;
+                const blob = [
+                    r.speciesName, r.scientificName, r.recorder, r.eventName,
+                    r.siteName, r.locationText, r.notes, r.obsDate, r.conservationLevel
+                ].join(' ').toLowerCase();
+                return blob.includes(kw);
+            });
+        }
+
+        function getOrderedBookletRecords(list) {
+            const meta = loadBookletMeta();
+            const arr = [...list];
+            const getTs = (x) => Number(x.timestamp) || Date.parse(`${x.obsDate || ''} ${x.obsTime || ''}`) || 0;
+            if (meta.sortOrder === 'newest') {
+                return arr.sort((a, b) => getTs(b) - getTs(a));
+            }
+            if (meta.sortOrder === 'species') {
+                return arr.sort((a, b) => String(a.speciesName || '').localeCompare(String(b.speciesName || ''), 'zh-Hant') || (getTs(a) - getTs(b)));
+            }
+            if (meta.sortOrder === 'recorder') {
+                return arr.sort((a, b) => String(a.recorder || '').localeCompare(String(b.recorder || ''), 'zh-Hant') || (getTs(a) - getTs(b)));
+            }
+            // 預設書冊按觀測時間先後逐筆編號 No.001 -> No.NNN
+            return arr.sort((a, b) => getTs(a) - getTs(b));
+        }
+
+        function switchToBookletStudio(triggerPrint = false) {
+            const sel = document.getElementById('view-layout');
+            if (sel) sel.value = 'booklet';
+            renderAll();
+            const container = document.getElementById('records-container');
+            if (container) container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (triggerPrint) {
+                setTimeout(() => window.print(), 350);
+            }
+        }
+
+        function renderAll() {
+            const cfg = loadCloudConfig();
+            const pendingList = allRecords.filter(r => !r.firestoreSynced || (cfg.gasUrl && !r.driveSynced));
+            const syncBtn = document.getElementById('btn-sync-pending');
+            const pendingSpan = document.getElementById('pending-count');
+            if (pendingSpan) pendingSpan.textContent = String(pendingList.length);
+            if (syncBtn) {
+                if (pendingList.length > 0) {
+                    syncBtn.classList.remove('hidden');
+                    syncBtn.classList.add('inline-flex');
+                } else {
+                    syncBtn.classList.add('hidden');
+                    syncBtn.classList.remove('inline-flex');
+                }
+            }
+
+            // 建立資料夾／學習者分冊標籤
+            const counts = new Map();
+            allRecords.forEach(r => {
+                const k = getGroupKey(r);
+                counts.set(k, (counts.get(k) || 0) + 1);
+            });
+
+            const folderBox = document.getElementById('folder-pills');
+            let pillsHtml = `
+                <button onclick="selectGroupFolder('ALL')" class="folder-pill px-3.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-xs font-extrabold ${selectedGroupValue === 'ALL' ? 'active' : 'text-slate-700'}">
+                    📂 全部學員紀錄 (${allRecords.length})
+                </button>
+            `;
+            Array.from(counts.entries()).forEach(([k, cnt]) => {
+                const isAct = selectedGroupValue === k;
+                const safeArg = escHtml(k).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const icon = groupByMode === 'recorder' ? '🧑‍🎓' : (groupByMode === 'date' ? '📅' : '📁');
+                pillsHtml += `
+                    <button onclick="selectGroupFolder('${safeArg}')" class="folder-pill px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold ${isAct ? 'active' : 'text-slate-700 hover:border-emerald-400'}">
+                        ${icon} ${escHtml(k)} (${cnt})
+                    </button>
+                `;
+            });
+            folderBox.innerHTML = pillsHtml;
+
+            const filtered = getFilteredRecords();
+
+            // 更新統計卡
+            document.getElementById('stat-total').textContent = String(filtered.length);
+            document.getElementById('stat-species').textContent = String(new Set(filtered.map(r => r.scientificName || r.speciesName).filter(Boolean)).size);
+            document.getElementById('stat-recorders').textContent = String(new Set(filtered.map(r => r.recorder).filter(Boolean)).size);
+            document.getElementById('stat-synced').textContent = String(filtered.filter(r => r.firestoreSynced || r.cloudSynced).length);
+
+            const container = document.getElementById('records-container');
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center">
+                        <div class="text-5xl mb-3">📖</div>
+                        <h3 class="text-base font-black text-slate-800 mb-1">目前尚無觀測紀錄，等待學習者回傳中</h3>
+                        <p class="text-xs text-slate-500 mb-5 max-w-lg mx-auto leading-relaxed">
+                            當學習者在各自手機開啟「里山生態島導覽 ➜ 📷 我的觀測」，拍攝動植物並完成 iNaturalist 自動比對確認後，紀錄就會<b>自動逐筆出現在此頁面</b>供您隨時印製書冊！
+                        </p>
+                        <div class="flex flex-wrap justify-center gap-3">
+                            <button onclick="openShareClassQrModal()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-md">
+                                📱 顯示學員掃碼拍照 QR Code
+                            </button>
+                            <a href="eco_landscape.html" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow-md">
+                                前往里山生態島親自試拍一筆 →
+                            </a>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const layout = document.getElementById('view-layout')?.value || 'cards';
+            if (layout === 'booklet') {
+                renderBookletLayout(filtered, container);
+            } else if (layout === 'table') {
+                renderTableLayout(filtered, container);
+            } else {
+                renderCardsLayout(filtered, container);
+            }
+        }
+
+        function getBestPhotoSrc(r) {
+            return r.photoDataUrl || r.thumbDataUrl || r.driveDirectImageUrl || r.inatRefPhotoUrl || '';
+        }
+
+        function renderCardsLayout(list, container) {
+            const total = list.length;
+            const cardsHtml = list.map((r, idx) => {
+                const imgSrc = getBestPhotoSrc(r);
+                const folderName = getRecordFolderName(r);
+                const mapLink = (r.lat && r.lng)
+                    ? `https://www.google.com/maps?q=${encodeURIComponent(r.lat + ',' + r.lng)}`
+                    : '';
+                const safeId = escHtml(r.id).replace(/'/g, "\\'");
+                const entryNo = `No.${pad3(total - idx)}`;
+
+                return `
+                    <article class="obs-card bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
+                        <div class="relative h-52 bg-slate-100 overflow-hidden">
+                            ${imgSrc
+                                ? `<img src="${escHtml(imgSrc)}" alt="${escHtml(r.speciesName)}" class="w-full h-full object-cover">`
+                                : `<div class="w-full h-full flex items-center justify-center text-4xl">🌿</div>`}
+                            ${r.inatRefPhotoUrl ? `
+                                <img src="${escHtml(r.inatRefPhotoUrl)}" title="iNaturalist 對照標準圖" class="w-14 h-14 rounded-xl object-cover border-2 border-white shadow-md absolute bottom-2.5 right-2.5">
+                            ` : ''}
+                            <div class="absolute top-2.5 left-2.5 right-2.5 flex justify-between items-start gap-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-full text-[10.5px] font-black bg-slate-900/85 text-amber-300 backdrop-blur-md">
+                                        ${entryNo}
+                                    </span>
+                                    <span class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold backdrop-blur-md ${(r.firestoreSynced || r.cloudSynced) ? 'bg-emerald-700/90 text-white' : 'bg-amber-500/90 text-white'}">
+                                        ${(r.firestoreSynced || r.cloudSynced) ? '📡 已入書冊庫' : '💾 待同步'}
+                                    </span>
+                                </div>
+                                ${r.conservationLevel && r.conservationLevel !== '一般類' ? `
+                                    <span class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-indigo-950/90 text-yellow-200 border border-yellow-400">
+                                        ${escHtml(r.conservationLevel)}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <div class="p-4 flex-1 flex flex-col text-xs space-y-2">
+                            <div class="flex justify-between items-start gap-2">
+                                <div>
+                                    <h3 class="text-base font-black text-slate-900 leading-snug">${escHtml(r.speciesName || '未命名物種')}</h3>
+                                    <div class="italic text-slate-500 text-[11.5px]">${escHtml(r.scientificName || '')}</div>
+                                </div>
+                                ${r.inatTaxonUrl ? `
+                                    <a href="${escHtml(r.inatTaxonUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[10.5px] shrink-0 hover:bg-emerald-100">
+                                        iNat 圖鑑 ↗
+                                    </a>
+                                ` : ''}
+                            </div>
+
+                            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100 space-y-1 text-[11.5px] text-slate-600">
+                                <div>👤 <b>紀錄學習者：</b><span class="text-emerald-900 font-extrabold">${escHtml(r.recorder || '學習者')}</span> ｜ 🎪 <b>活動：</b>${escHtml(r.eventName || '山里共學')}</div>
+                                <div>🕒 <b>觀測時間：</b>${escHtml(r.obsDate || '')} ${escHtml(r.obsTime || '')}</div>
+                                <div>
+                                    📍 <b>探索地點：</b>${escHtml(r.locationText || r.siteName || '水里里山')}
+                                    ${mapLink ? `<a href="${mapLink}" target="_blank" rel="noopener" class="text-sky-700 font-bold underline ml-1">地圖 ↗</a>` : ''}
+                                </div>
+                                <div>📁 <b>書冊分冊：</b>${escHtml(folderName)}</div>
+                            </div>
+
+                            ${r.notes ? `
+                                <p class="text-slate-700 bg-amber-50/60 border border-amber-100 rounded-xl p-2.5 leading-relaxed">
+                                    📝 ${escHtml(r.notes)}
+                                </p>
+                            ` : ''}
+
+                            <div class="pt-2 mt-auto border-t border-slate-100 flex items-center justify-between gap-2">
+                                <button onclick="openEditModal('${safeId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
+                                    ✏️ 校對／潤飾
+                                </button>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="copyCanvaSnippet('${safeId}')" class="px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-bold text-[11px]">
+                                        📋 複製文案
+                                    </button>
+                                    ${r.driveViewUrl ? `
+                                        <a href="${escHtml(r.driveViewUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px]">
+                                            雲端原圖 ↗
+                                        </a>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">${cardsHtml}</div>`;
+        }
+
+        function renderTableLayout(list, container) {
+            const ordered = getOrderedBookletRecords(list);
+            const rowsHtml = ordered.map((r, idx) => {
+                const safeId = escHtml(r.id).replace(/'/g, "\\'");
+                const imgSrc = getBestPhotoSrc(r);
+                return `
+                    <tr class="border-b border-slate-100 hover:bg-emerald-50/40">
+                        <td class="p-2.5 font-black text-emerald-900">No.${pad3(idx + 1)}</td>
+                        <td class="p-2.5">
+                            ${imgSrc ? `<img src="${escHtml(imgSrc)}" class="w-12 h-12 rounded-lg object-cover border">` : '🌿'}
+                        </td>
+                        <td class="p-2.5 font-bold text-slate-900">${escHtml(r.speciesName)}<div class="text-[11px] italic font-normal text-slate-500">${escHtml(r.scientificName)}</div></td>
+                        <td class="p-2.5 font-bold text-emerald-950">${escHtml(r.recorder)}</td>
+                        <td class="p-2.5">${escHtml(r.obsDate)}<br><span class="text-slate-400">${escHtml(r.obsTime)}</span></td>
+                        <td class="p-2.5">${escHtml(r.siteName)}<div class="text-[10.5px] text-slate-400">${escHtml(r.locationText)}</div></td>
+                        <td class="p-2.5 max-w-xs truncate">${escHtml(r.notes || '-')}</td>
+                        <td class="p-2.5">${(r.firestoreSynced || r.cloudSynced) ? '<span class="text-emerald-700 font-bold">📡 已彙整</span>' : '<span class="text-amber-600 font-bold">⏳ 待補傳</span>'}</td>
+                        <td class="p-2.5">
+                            <button onclick="openEditModal('${safeId}')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold">校對</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-emerald-900 text-white font-bold">
+                            <tr>
+                                <th class="p-3">書冊編號</th>
+                                <th class="p-3">實拍照</th>
+                                <th class="p-3">物種名稱／學名</th>
+                                <th class="p-3">紀錄學習者</th>
+                                <th class="p-3">觀測時間</th>
+                                <th class="p-3">探索場域與座標</th>
+                                <th class="p-3">觀察筆記</th>
+                                <th class="p-3">彙整狀態</th>
+                                <th class="p-3">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // ================= 📖 生態觀察書冊編印工作台（封面＋總目錄＋逐筆圖鑑內頁） =================
+        function renderBookletLayout(list, container) {
+            const meta = loadBookletMeta();
+            const ordered = getOrderedBookletRecords(list);
+            const speciesSet = Array.from(new Set(ordered.map(r => r.speciesName).filter(Boolean)));
+            const recordersSet = Array.from(new Set(ordered.map(r => r.recorder).filter(Boolean)));
+            const sitesSet = Array.from(new Set(ordered.map(r => r.siteName).filter(Boolean)));
+            const dates = ordered.map(r => r.obsDate).filter(Boolean).sort();
+            const dateRangeText = dates.length > 1 && dates[0] !== dates[dates.length - 1]
+                ? `${dates[0]} ～ ${dates[dates.length - 1]}`
+                : (dates[0] || new Date().toISOString().slice(0, 10));
+
+            const scopeTitleHint = selectedGroupValue === 'ALL'
+                ? meta.title
+                : `${meta.title}（${selectedGroupValue} 專冊）`;
+
+            const tocRowsHtml = ordered.map((r, idx) => `
+                <tr class="border-b border-emerald-100/80 text-xs">
+                    <td class="py-2 px-2.5 font-black text-emerald-900 whitespace-nowrap">No.${pad3(idx + 1)}</td>
+                    <td class="py-2 px-2.5 font-bold text-slate-900">
+                        ${escHtml(r.speciesName)}
+                        ${r.scientificName ? `<span class="italic font-normal text-slate-500 ml-1">(${escHtml(r.scientificName)})</span>` : ''}
+                    </td>
+                    <td class="py-2 px-2.5 text-slate-700 whitespace-nowrap">${escHtml(r.conservationLevel || '一般類')}</td>
+                    <td class="py-2 px-2.5 font-bold text-emerald-950 whitespace-nowrap">${escHtml(r.recorder || '學習者')}</td>
+                    <td class="py-2 px-2.5 text-slate-600">${escHtml(r.siteName || '水里里山')}</td>
+                    <td class="py-2 px-2.5 text-slate-500 whitespace-nowrap">${escHtml(r.obsDate || '')} ${escHtml((r.obsTime || '').slice(0, 5))}</td>
+                </tr>
+            `).join('');
+
+            const entriesHtml = ordered.map((r, idx) => {
+                const imgSrc = getBestPhotoSrc(r);
+                const safeId = escHtml(r.id).replace(/'/g, "\\'");
+                const noStr = `No.${pad3(idx + 1)}`;
+                const noteText = (r.notes || '').trim()
+                    || `於「${r.siteName || '水里里山生態廊道'}」實地踏查時觀察記錄，並透過 iNaturalist Taiwan 圖庫完成特徵比對確認。`;
+
+                return `
+                    <article class="booklet-entry-card bg-white rounded-2xl border-2 border-emerald-900/15 overflow-hidden flex flex-col">
+                        <div class="px-4 py-2.5 bg-gradient-to-r from-emerald-950 to-emerald-800 text-white flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black text-[11px] shrink-0">${noStr}</span>
+                                <h4 class="serif-title font-black text-base truncate">${escHtml(r.speciesName || '未命名物種')}</h4>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${r.conservationLevel && r.conservationLevel !== '一般類'
+                                    ? `<span class="px-2 py-0.5 rounded-full bg-yellow-300/20 border border-yellow-300 text-yellow-200 text-[10px] font-extrabold">${escHtml(r.conservationLevel)}</span>`
+                                    : `<span class="px-2 py-0.5 rounded-full bg-white/15 text-emerald-100 text-[10px] font-bold">里山實錄</span>`}
+                                <button onclick="openEditModal('${safeId}')" class="no-print px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-white text-[10px] font-bold">✏️ 潤飾</button>
+                            </div>
+                        </div>
+
+                        <div class="relative h-56 bg-slate-100 overflow-hidden border-b border-emerald-100">
+                            ${imgSrc
+                                ? `<img src="${escHtml(imgSrc)}" alt="${escHtml(r.speciesName)}" class="w-full h-full object-cover">`
+                                : `<div class="w-full h-full flex items-center justify-center text-4xl">🌿</div>`}
+                            ${r.inatRefPhotoUrl ? `
+                                <div class="absolute bottom-2 right-2 bg-white/95 p-1 rounded-xl shadow-md border border-emerald-200 flex items-center gap-1.5">
+                                    <img src="${escHtml(r.inatRefPhotoUrl)}" class="w-11 h-11 rounded-lg object-cover">
+                                    <span class="text-[9.5px] font-extrabold text-emerald-900 pr-1 leading-tight">iNat<br>對照圖</span>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="p-4 flex-1 flex flex-col justify-between space-y-2.5 text-xs">
+                            <div class="space-y-2">
+                                ${r.scientificName ? `<div class="italic text-slate-500 font-medium text-[11.5px] border-b border-dashed border-slate-200 pb-1.5">學名：${escHtml(r.scientificName)}</div>` : ''}
+                                <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px] text-slate-700 bg-emerald-50/50 rounded-xl p-2.5 border border-emerald-100">
+                                    <div>👤 <b>紀錄者：</b><span class="font-extrabold text-emerald-950">${escHtml(r.recorder || '學習者')}</span></div>
+                                    <div>🕒 <b>日期：</b>${escHtml(r.obsDate || '')} ${escHtml((r.obsTime || '').slice(0, 5))}</div>
+                                    <div class="col-span-2">📍 <b>觀測地點：</b>${escHtml(r.locationText || r.siteName || '水里里山生態廊道')}</div>
+                                    ${r.validHabitatsText ? `<div class="col-span-2">🏞️ <b>對應微棲地：</b>${escHtml(r.validHabitatsText)}</div>` : ''}
+                                </div>
+                                <div class="bg-amber-50/60 border-l-4 border-amber-500 rounded-r-xl px-3 py-2 text-[11.5px] text-slate-800 leading-relaxed">
+                                    <span class="font-black text-amber-900">觀察筆記：</span>${escHtml(noteText)}
+                                </div>
+                            </div>
+                            <div class="pt-1.5 border-t border-slate-100 flex justify-between items-center text-[10px] text-slate-400">
+                                <span>活動梯次：${escHtml(r.eventName || '山里共學')}</span>
+                                <span>紀錄編號：${escHtml(r.id)}</span>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <!-- 書冊編輯控制列（列印 PDF 時自動隱藏） -->
+                <div class="no-print bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 md:p-5 mb-6 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <div>
+                            <h3 class="text-sm md:text-base font-black text-amber-950 flex items-center gap-2">
+                                <span>📖</span> 生態觀察書冊編印工作台（即時預覽・可直接另存 A4 印刷級 PDF）
+                            </h3>
+                            <p class="text-xs text-amber-900/80">您可於下方直接修改書冊封面標題、編印單位與導讀序言，並點選任一筆圖鑑右上角「✏️ 潤飾」校對文字後一鍵印製 PDF 書冊。</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-950 text-white font-black text-xs shadow-md transition flex items-center gap-1.5">
+                                🖨️ 立即列印／另存 PDF 書冊
+                            </button>
+                            <button onclick="exportBookletMarkdown()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-100 text-amber-950 border border-amber-400 font-extrabold text-xs transition">
+                                📝 下載書冊文稿 (.md)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <label class="font-extrabold text-amber-950 block mb-1">書冊主標題</label>
+                            <input id="bk-input-title" type="text" value="${escHtml(meta.title)}" oninput="saveBookletMetaField('title', this.value)" class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white font-bold">
+                        </div>
+                        <div>
+                            <label class="font-extrabold text-amber-950 block mb-1">副標題／課程梯次說明</label>
+                            <input id="bk-input-subtitle" type="text" value="${escHtml(meta.subtitle)}" oninput="saveBookletMetaField('subtitle', this.value)" class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="font-extrabold text-amber-950 block mb-1">編印單位／主編</label>
+                                <input id="bk-input-org" type="text" value="${escHtml(meta.org)}" oninput="saveBookletMetaField('org', this.value)" class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white">
+                            </div>
+                            <div>
+                                <label class="font-extrabold text-amber-950 block mb-1">內頁編排順序</label>
+                                <select id="bk-input-order" onchange="saveBookletMetaField('sortOrder', this.value)" class="w-full px-2.5 py-2 rounded-lg border border-amber-300 bg-white font-bold">
+                                    <option value="chronological" ${meta.sortOrder === 'chronological' ? 'selected' : ''}>按觀測時間先後 (No.001起)</option>
+                                    <option value="species" ${meta.sortOrder === 'species' ? 'selected' : ''}>按物種名稱分類</option>
+                                    <option value="recorder" ${meta.sortOrder === 'recorder' ? 'selected' : ''}>按學習者姓名分組</option>
+                                    <option value="newest" ${meta.sortOrder === 'newest' ? 'selected' : ''}>最新觀測優先</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="font-extrabold text-amber-950 block mb-1">書冊導讀序言</label>
+                            <textarea id="bk-input-preface" rows="2" oninput="saveBookletMetaField('preface', this.value)" class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white">${escHtml(meta.preface)}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 書冊正式印刷主體 -->
+                <div class="booklet-sheet p-6 md:p-10 space-y-10">
+                    <!-- 第 1 頁：書冊封面 -->
+                    <div class="booklet-cover-break border-4 border-double border-emerald-900/30 rounded-3xl p-6 md:p-10 bg-gradient-to-b from-emerald-50/70 via-white to-amber-50/40">
+                        <div class="text-center space-y-3 mb-6">
+                            <div class="inline-block px-4 py-1 rounded-full bg-emerald-900 text-amber-200 font-extrabold text-xs tracking-widest">
+                                SATOYAMA ECOLOGICAL FIELD BOOKLET
+                            </div>
+                            <h2 id="bk-preview-title" class="serif-title text-2xl md:text-4xl font-black text-emerald-950 leading-tight">
+                                ${escHtml(scopeTitleHint)}
+                            </h2>
+                            <p id="bk-preview-subtitle" class="text-sm md:text-base font-bold text-emerald-800">
+                                ${escHtml(meta.subtitle)}
+                            </p>
+                        </div>
+
+                        <div class="rounded-2xl overflow-hidden border-2 border-emerald-900/20 shadow-md mb-6 bg-emerald-950 h-60 md:h-72 relative">
+                            <img src="images/satoyama_hero.jpg" alt="里山生態島書冊主視覺" onerror="this.style.display='none'" class="w-full h-full object-cover">
+                            <div class="absolute inset-0 bg-gradient-to-t from-emerald-950/80 via-transparent to-transparent flex items-end p-5">
+                                <div class="text-white">
+                                    <div class="text-xs font-bold text-amber-300">踏查場域：${escHtml(sitesSet.join('、') || '南投水里里山生態廊道')}</div>
+                                    <div class="text-xs text-emerald-100 mt-0.5">觀測期間：${escHtml(dateRangeText)}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 書冊導讀與統計 -->
+                        <div class="bg-white/90 border border-emerald-200 rounded-2xl p-5 mb-6">
+                            <div class="text-xs font-black text-emerald-900 mb-1.5">🌿 書冊導讀序言</div>
+                            <p id="bk-preview-preface" class="text-xs md:text-sm text-slate-700 leading-relaxed">${escHtml(meta.preface)}</p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3 text-center mb-6">
+                            <div class="bg-emerald-900 text-white rounded-2xl p-3.5">
+                                <div class="text-[11px] text-emerald-200 font-bold">收錄實地觀測</div>
+                                <div class="text-2xl font-black text-amber-300 mt-0.5">${ordered.length} <span class="text-xs font-bold">筆</span></div>
+                            </div>
+                            <div class="bg-emerald-800 text-white rounded-2xl p-3.5">
+                                <div class="text-[11px] text-emerald-200 font-bold">記錄不重複物種</div>
+                                <div class="text-2xl font-black text-amber-300 mt-0.5">${speciesSet.length} <span class="text-xs font-bold">種</span></div>
+                            </div>
+                            <div class="bg-emerald-700 text-white rounded-2xl p-3.5">
+                                <div class="text-[11px] text-emerald-200 font-bold">共同觀察學習者</div>
+                                <div class="text-2xl font-black text-amber-300 mt-0.5">${recordersSet.length} <span class="text-xs font-bold">位</span></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 text-xs space-y-1.5">
+                            <div><b class="text-amber-950">🧑‍🎓 共同觀察作者群（學習者）：</b><span class="text-slate-800 font-semibold">${escHtml(recordersSet.join('、') || '里山學習者')}</span></div>
+                            <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-amber-200/70 text-slate-600">
+                                <span id="bk-preview-org" class="font-extrabold text-emerald-950">${escHtml(meta.org)}</span>
+                                <span>製冊日期：${new Date().toISOString().slice(0, 10)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 第 2 頁：逐筆觀測總目錄 -->
+                    <div class="booklet-toc-break">
+                        <div class="flex items-center justify-between border-b-2 border-emerald-900 pb-2 mb-4">
+                            <h3 class="serif-title text-xl font-black text-emerald-950">📋 逐筆生態觀測總目錄（共 ${ordered.length} 筆）</h3>
+                            <span class="text-xs font-bold text-emerald-700">iNaturalist Taiwan 比對確認</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-emerald-900 text-white text-xs">
+                                        <th class="py-2 px-2.5 rounded-tl-lg">書冊編號</th>
+                                        <th class="py-2 px-2.5">物種中文名（拉丁學名）</th>
+                                        <th class="py-2 px-2.5">保育等級</th>
+                                        <th class="py-2 px-2.5">紀錄學習者</th>
+                                        <th class="py-2 px-2.5">探索場域</th>
+                                        <th class="py-2 px-2.5 rounded-tr-lg">觀測時間</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${tocRowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 第 3 頁起：逐筆圖鑑內頁 -->
+                    <div>
+                        <div class="flex items-center justify-between border-b-2 border-emerald-900 pb-2 mb-5">
+                            <h3 class="serif-title text-xl font-black text-emerald-950">🦋 里山公民科學家・逐筆實地觀測圖鑑</h3>
+                            <span class="text-xs font-bold text-slate-500">${escHtml(scopeTitleHint)}</span>
+                        </div>
+                        <div class="booklet-grid grid grid-cols-1 md:grid-cols-2 gap-6">
+                            ${entriesHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildBookletMarkdownString(list) {
+            const meta = loadBookletMeta();
+            const ordered = getOrderedBookletRecords(list);
+            const recordersSet = Array.from(new Set(ordered.map(r => r.recorder).filter(Boolean)));
+            const speciesSet = Array.from(new Set(ordered.map(r => r.speciesName).filter(Boolean)));
+
+            const lines = [
+                `# ${meta.title}`,
+                `> **${meta.subtitle}**`,
+                ``,
+                `- **編印單位**：${meta.org}`,
+                `- **製冊日期**：${new Date().toISOString().slice(0, 10)}`,
+                `- **收錄總筆數**：${ordered.length} 筆（共 ${speciesSet.length} 種不重複物種）`,
+                `- **共同觀察學習者（${recordersSet.length} 位）**：${recordersSet.join('、')}`,
+                ``,
+                `## 導讀序言`,
+                meta.preface,
+                ``,
+                `## 逐筆觀測總目錄`,
+                `| 書冊編號 | 物種中文名 | 拉丁學名 | 保育等級 | 紀錄學習者 | 探索場域 | 觀測日期時間 |`,
+                `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |`
+            ];
+
+            ordered.forEach((r, idx) => {
+                lines.push(`| No.${pad3(idx + 1)} | ${r.speciesName || ''} | *${r.scientificName || ''}* | ${r.conservationLevel || '一般類'} | ${r.recorder || ''} | ${r.siteName || ''} | ${r.obsDate || ''} ${r.obsTime || ''} |`);
+            });
+
+            lines.push('', '---', '', '## 逐筆生態觀測圖鑑內頁', '');
+            ordered.forEach((r, idx) => {
+                const fname = `No${pad3(idx + 1)}_${r.obsDate || 'date'}_${r.recorder || 'user'}_${r.speciesName || 'species'}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '_');
+                lines.push(
+                    `### No.${pad3(idx + 1)}｜${r.speciesName || '未命名物種'} ${r.scientificName ? `(*${r.scientificName}*)` : ''}`,
+                    `- **照片檔案**：\`photos/${fname}\``,
+                    `- **台灣保育等級**：${r.conservationLevel || '一般類'}`,
+                    `- **紀錄學習者**：${r.recorder || ''}（活動：${r.eventName || '山里共學'}）`,
+                    `- **觀測時間**：${r.obsDate || ''} ${r.obsTime || ''}`,
+                    `- **探索場域與座標**：${r.locationText || r.siteName || ''}`,
+                    r.validHabitatsText ? `- **對應里山微棲地**：${r.validHabitatsText}` : '',
+                    r.inatTaxonUrl ? `- **iNaturalist 物種專頁**：${r.inatTaxonUrl}` : '',
+                    `- **觀察筆記**：${r.notes || '現場實地拍攝並經 iNaturalist Taiwan 物種圖庫比對確認。'}`,
+                    ``
+                );
+            });
+
+            return lines.filter(x => x !== null).join('\r\n');
+        }
+
+        function exportBookletMarkdown() {
+            const list = getFilteredRecords();
+            if (list.length === 0) { showToast('⚠️ 目前無可匯出的觀測紀錄'); return; }
+            const md = buildBookletMarkdownString(list);
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+            const a = document.createElement('a');
+            const label = selectedGroupValue === 'ALL' ? '全體學員' : selectedGroupValue;
+            a.href = URL.createObjectURL(blob);
+            a.download = `探探里山生態觀察書冊文稿_${label}.md`;
+            a.click();
+            showToast('📝 已下載生態書冊完整文稿 (.md)！');
+        }
+
+        function copyCanvaSnippet(id) {
+            const r = allRecords.find(x => x.id === id);
+            if (!r) return;
+            const text = [
+                `【${r.speciesName}】(${r.scientificName || ''})`,
+                `📅 時間：${r.obsDate || ''} ${r.obsTime || ''}`,
+                `📍 地點：${r.locationText || r.siteName || '水里里山'}`,
+                `👤 紀錄者：${r.recorder || ''}｜活動：${r.eventName || '山里共學'}`,
+                r.notes ? `📝 觀察筆記：${r.notes}` : ''
+            ].filter(Boolean).join('\n');
+            navigator.clipboard.writeText(text).then(() => showToast('📋 已複製書冊／Canva 圖鑑卡排版文字！'));
+        }
+
+        function buildCanvaCsvString(list) {
+            const ordered = getOrderedBookletRecords(list);
+            const headers = [
+                '書冊編號', '紀錄編號', '物種中文名', '物種學名', '台灣保育等級', '里山微棲地對應',
+                '紀錄者姓名', '活動名稱', '探索場域', '觀測日期', '觀測時間',
+                '地點與GPS座標', '緯度_lat', '經度_lng', '比對方式與信心度',
+                '學習者觀察筆記', '資料夾名稱', '雲端照片直連網址_image_url',
+                'iNat標準對照圖網址', 'iNat物種專頁網址', '照片檔名'
+            ];
+            const escCsv = (val) => {
+                const s = String(val === null || val === undefined ? '' : val);
+                return `"${s.replace(/"/g, '""')}"`;
+            };
+            const lines = [headers.map(escCsv).join(',')];
+            ordered.forEach((r, idx) => {
+                const noCode = `No.${pad3(idx + 1)}`;
+                const safeFile = `No${pad3(idx + 1)}_${r.obsDate || 'date'}_${r.recorder || 'user'}_${r.speciesName || 'species'}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '_');
+                lines.push([
+                    noCode, r.id, r.speciesName, r.scientificName, r.conservationLevel || '一般類', r.validHabitatsText || '',
+                    r.recorder, r.eventName || '山里共學', r.siteName, r.obsDate, r.obsTime,
+                    r.locationText, r.lat ?? '', r.lng ?? '', r.matchMethod || '',
+                    r.notes || '', getRecordFolderName(r), r.driveDirectImageUrl || '',
+                    r.inatRefPhotoUrl || '', r.inatTaxonUrl || '', safeFile
+                ].map(escCsv).join(','));
+            });
+            return '\uFEFF' + lines.join('\r\n');
+        }
+
+        function exportCanvaCsv() {
+            const list = getFilteredRecords();
+            if (list.length === 0) { showToast('⚠️ 目前無可匯出的觀測紀錄'); return; }
+            const csv = buildCanvaCsvString(list);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            const label = selectedGroupValue === 'ALL' ? '全體學員' : selectedGroupValue;
+            a.href = URL.createObjectURL(blob);
+            a.download = `探探里山_書冊與Canva批量建立表_${label}.csv`;
+            a.click();
+            showToast('🎨 已下載書冊編號對齊之 Canva 批量建立 CSV！');
+        }
+
+        function exportRecordsJson() {
+            const list = getOrderedBookletRecords(getFilteredRecords()).map((r, idx) => {
+                const copy = { bookletNo: `No.${pad3(idx + 1)}`, ...r };
+                delete copy.photoDataUrl;
+                delete copy.thumbDataUrl;
+                return copy;
+            });
+            if (list.length === 0) { showToast('⚠️ 目前無可匯出的觀測紀錄'); return; }
+            const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `探探里山_全學員觀測書冊明細.json`;
+            a.click();
+            showToast('✅ 已匯出 JSON 資料檔');
+        }
+
+        async function exportFolderZip() {
+            const list = getOrderedBookletRecords(getFilteredRecords());
+            if (list.length === 0) { showToast('⚠️ 目前無可打包的觀測紀錄'); return; }
+            if (typeof JSZip === 'undefined') { showToast('⚠️ ZIP 模組尚未載入，請先使用 CSV 匯出'); return; }
+
+            showToast('📦 正在打包全學員編號照片、書冊文稿與 Canva 資料表...');
+            const zip = new JSZip();
+            const label = (selectedGroupValue === 'ALL' ? '探探里山全學員生態觀測書冊包' : selectedGroupValue).replace(/[\\/:*?"<>|]+/g, '_');
+            const root = zip.folder(label);
+            const imgFolder = root.folder('photos');
+
+            root.file('canva_bulk_create.csv', buildCanvaCsvString(list));
+            root.file('booklet_manuscript.md', buildBookletMarkdownString(list));
+            const cleanJson = list.map((r, idx) => {
+                const c = { bookletNo: `No.${pad3(idx + 1)}`, ...r };
+                delete c.photoDataUrl;
+                delete c.thumbDataUrl;
+                return c;
+            });
+            root.file('observations.json', JSON.stringify(cleanJson, null, 2));
+
+            for (let i = 0; i < list.length; i++) {
+                const r = list[i];
+                const fname = `No${pad3(i + 1)}_${r.obsDate || 'date'}_${r.recorder || 'user'}_${r.speciesName || 'species'}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '_');
+                const dataUrl = r.photoDataUrl || r.thumbDataUrl || '';
+                if (dataUrl && dataUrl.includes('base64,')) {
+                    imgFolder.file(fname, dataUrl.split('base64,')[1], { base64: true });
+                }
+            }
+
+            const content = await zip.generateAsync({ type: 'blob' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(content);
+            a.download = `${label}.zip`;
+            a.click();
+            showToast('✅ 書冊完整素材包 (.zip 含編號照片+文稿+Canva CSV) 下載完成！');
+        }
+
+        function openEditModal(id) {
+            const r = allRecords.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('edit-id').value = r.id;
+            document.getElementById('edit-species').value = r.speciesName || '';
+            document.getElementById('edit-sci').value = r.scientificName || '';
+            document.getElementById('edit-recorder').value = r.recorder || '';
+            document.getElementById('edit-event').value = r.eventName || '';
+            document.getElementById('edit-site').value = r.siteName || '';
+            document.getElementById('edit-location').value = r.locationText || '';
+            document.getElementById('edit-notes').value = r.notes || '';
+            const m = document.getElementById('edit-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const m = document.getElementById('edit-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        async function saveEditedRecord() {
+            const id = document.getElementById('edit-id').value;
+            const r = allRecords.find(x => x.id === id);
+            if (!r) return;
+            r.speciesName = document.getElementById('edit-species').value.trim();
+            r.scientificName = document.getElementById('edit-sci').value.trim();
+            r.recorder = document.getElementById('edit-recorder').value.trim();
+            r.eventName = document.getElementById('edit-event').value.trim();
+            r.siteName = document.getElementById('edit-site').value.trim();
+            r.locationText = document.getElementById('edit-location').value.trim();
+            r.notes = document.getElementById('edit-notes').value.trim();
+            r.folderName = ((r.eventName ? `${r.eventName}_${r.siteName || '水里里山探索'}` : (r.siteName || '水里里山探索'))).replace(/\s+/g, '_');
+
+            // 同步更新跨裝置 Firestore 書冊資料庫
+            const fsOk = await saveRecordToFirestore(r);
+            if (fsOk) {
+                r.firestoreSynced = true;
+                r.cloudSynced = true;
+                firestoreRecordsMap.set(r.id, { ...r });
+            }
+
+            // 若有設定 Google Apps Script 亦同步更新試算表
+            const cfg = loadCloudConfig();
+            if (cfg.gasUrl) {
+                try {
+                    const res = await fetch(cfg.gasUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'upload_observation', record: r })
+                    });
+                    const data = await res.json();
+                    if (data && data.ok) {
+                        r.driveSynced = true;
+                        r.cloudSynced = true;
+                        if (data.data?.driveDirectImageUrl) r.driveDirectImageUrl = data.data.driveDirectImageUrl;
+                        if (data.data?.driveViewUrl) r.driveViewUrl = data.data.driveViewUrl;
+                    }
+                } catch (e) {}
+            }
+
+            if (localRecordsMap.has(r.id)) {
+                await saveLocalRecord(r);
+            }
+            closeEditModal();
+            rebuildMergedRecordsAndRender();
+            showToast('✅ 已儲存校對文字並同步更新雲端書冊庫！');
+        }
+
+        async function deleteCurrentEditRecord() {
+            const id = document.getElementById('edit-id').value;
+            if (!confirm('確定要從「全學員雲端書冊庫」與本機移除此筆觀測紀錄嗎？（適合清理測試照片，已備份於 Google 雲端硬碟的檔案不會被刪除）')) return;
+            await deleteRecordFromFirestore(id);
+            firestoreRecordsMap.delete(id);
+            gasRecordsMap.delete(id);
+            await removeLocalRecord(id);
+            closeEditModal();
+            rebuildMergedRecordsAndRender();
+            showToast('🗑️ 已從書冊庫移除該筆紀錄');
+        }
+
+        async function syncAllPendingToCloud() {
+            const cfg = loadCloudConfig();
+            const pending = allRecords.filter(r => !r.firestoreSynced || (cfg.gasUrl && !r.driveSynced));
+            if (pending.length === 0) {
+                showToast('✅ 所有紀錄皆已同步至雲端書冊庫');
+                return;
+            }
+            showToast(`☁️ 正在同步 ${pending.length} 筆待補傳紀錄...`);
+            let okCount = 0;
+            for (const r of pending) {
+                let itemOk = false;
+                if (!r.firestoreSynced) {
+                    const fsOk = await saveRecordToFirestore(r);
+                    if (fsOk) {
+                        r.firestoreSynced = true;
+                        r.cloudSynced = true;
+                        firestoreRecordsMap.set(r.id, { ...r });
+                        itemOk = true;
+                    }
+                }
+                if (cfg.gasUrl && !r.driveSynced) {
+                    try {
+                        const res = await fetch(cfg.gasUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'upload_observation', record: r })
+                        });
+                        const data = await res.json();
+                        if (data && data.ok) {
+                            r.driveSynced = true;
+                            r.cloudSynced = true;
+                            if (data.data?.driveDirectImageUrl) r.driveDirectImageUrl = data.data.driveDirectImageUrl;
+                            if (data.data?.driveViewUrl) r.driveViewUrl = data.data.driveViewUrl;
+                            if (data.data?.folderName) r.folderName = data.data.folderName;
+                            if (data.data?.rootFolderUrl) cloudLinks.rootFolderUrl = data.data.rootFolderUrl;
+                            if (data.data?.spreadsheetUrl) cloudLinks.spreadsheetUrl = data.data.spreadsheetUrl;
+                            await saveRecordToFirestore(r);
+                            itemOk = true;
+                        }
+                    } catch (e) {}
+                }
+                if (itemOk) {
+                    await saveLocalRecord(r);
+                    okCount++;
+                }
+            }
+            updateCloudHeaderStatus();
+            rebuildMergedRecordsAndRender();
+            showToast(`✅ 成功同步 ${okCount} / ${pending.length} 筆觀測紀錄！`);
+        }
+
+        function openCloudSetupModal() {
+            const cfg = loadCloudConfig();
+            document.getElementById('cfg-gas-url').value = cfg.gasUrl || '';
+            document.getElementById('cfg-inat-jwt').value = cfg.inatJwt || '';
+            document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
+            document.getElementById('gas-test-result').textContent = '';
+            const m = document.getElementById('cloud-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeCloudSetupModal() {
+            const m = document.getElementById('cloud-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        async function testGasConnection() {
+            const url = document.getElementById('cfg-gas-url').value.trim();
+            const resEl = document.getElementById('gas-test-result');
+            if (!url) {
+                resEl.className = 'mt-2 text-[11px] font-bold text-rose-600';
+                resEl.textContent = '⚠️ 請先貼上 Google Apps Script 網頁應用程式網址';
+                return;
+            }
+            resEl.className = 'mt-2 text-[11px] font-bold text-sky-700';
+            resEl.textContent = '⏳ 正在連線驗證 Google 雲端硬碟資料夾...';
+            try {
+                const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping&_t=' + Date.now());
+                const data = await res.json();
+                if (data && data.ok) {
+                    cloudLinks.rootFolderUrl = data.rootFolderUrl || '';
+                    cloudLinks.spreadsheetUrl = data.spreadsheetUrl || '';
+                    resEl.className = 'mt-2 text-[11px] font-bold text-emerald-700';
+                    resEl.textContent = `✅ 連線成功！已綁定雲端硬碟資料夾：「${data.rootFolderName}」`;
+                } else {
+                    throw new Error(data?.error || '回傳格式不符');
+                }
+            } catch (err) {
+                resEl.className = 'mt-2 text-[11px] font-bold text-rose-600';
+                resEl.textContent = `❌ 連線失敗（${err.message}），請確認部署權限已設為「所有人」。`;
+            }
+        }
+
+        function saveCloudSetup() {
+            const cfg = {
+                gasUrl: document.getElementById('cfg-gas-url').value.trim(),
+                inatJwt: document.getElementById('cfg-inat-jwt').value.trim(),
+                geminiKey: document.getElementById('cfg-gemini-key').value.trim()
+            };
+            localStorage.setItem(OBS_CONFIG_LS_KEY, JSON.stringify(cfg));
+            closeCloudSetupModal();
+            loadAllRecords(true);
+        }
+
+        function openShareClassQrModal() {
+            const cfg = loadCloudConfig();
+            const base = new URL('eco_landscape.html', window.location.href);
+            if (cfg.gasUrl) base.searchParams.set('gas_url', cfg.gasUrl);
+            const shareUrl = base.toString();
+
+            const box = document.getElementById('class-qr-box');
+            box.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(box, { text: shareUrl, width: 170, height: 170, colorDark: '#14532d', colorLight: '#ffffff' });
+            }
+            document.getElementById('class-qr-url').textContent = shareUrl;
+            const m = document.getElementById('class-qr-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeShareClassQrModal() {
+            const m = document.getElementById('class-qr-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => loadAllRecords(false));
+    </script>
+</body>
+</html>
