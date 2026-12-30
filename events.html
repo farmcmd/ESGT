@@ -19,6 +19,11 @@
     <meta property="og:url" content="https://farmcmd.github.io/ESGT/events.html">
     <meta property="og:site_name" content="探探里山">
 
+    <!-- AI 代理與 Muse (muse.ai) 機器可讀活動索引 -->
+    <link rel="alternate" type="text/markdown" href="https://farmcmd.github.io/ESGT/muse.md" title="Muse AI 活動讀取與提醒指引">
+    <link rel="alternate" type="text/plain" href="https://farmcmd.github.io/ESGT/llms.txt" title="探探里山 AI 導覽索引">
+    <script type="application/ld+json" id="events-jsonld">{"@context":"https://schema.org","@type":"ItemList","name":"探探里山最新活動清單","itemListElement":[]}</script>
+
     <!-- 效能優化 (Preconnect 加速通道) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -120,6 +125,9 @@
                     <p id="events-summary-text" class="text-xs font-bold text-gray-400 mt-1">正在整理活動清單...</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="window.openMuseHubModal()" class="px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-black rounded-xl transition-all shadow-sm flex items-center gap-1.5">
+                        <i class="fas fa-robot"></i> Muse AI 活動提醒
+                    </button>
                     <a href="eco_landscape.html" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold rounded-xl transition-all shadow-sm flex items-center">
                         <i class="fas fa-seedling mr-1.5 text-emerald-600"></i> 里山生態島
                     </a>
@@ -376,6 +384,113 @@
         </div>
     </div>
 
+    <!-- 🤖 Meta Muse AI (muse.ai) 活動讀取與機器人提醒 Modal -->
+    <div id="muse-reminder-modal" class="modal-overlay hidden z-[350]">
+        <div class="modal-content max-w-lg bg-white border-t-4 border-indigo-600 relative shadow-2xl flex flex-col">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-700 to-violet-700 text-white flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><i class="fas fa-robot text-lg"></i></div>
+                    <div>
+                        <h3 class="text-base font-black leading-tight">Muse AI 活動提醒機器人</h3>
+                        <p class="text-[11px] text-indigo-100 font-medium">將探探里山活動加入 muse.ai，讓 AI 自動讀懂並提醒您</p>
+                    </div>
+                </div>
+                <button type="button" class="text-indigo-100 hover:text-white text-xl w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/15 transition" onclick="window.closeModal('muse-reminder-modal')"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto custom-scrollbar text-xs">
+                <!-- 模式切換（單場活動 vs 追蹤全部新活動） -->
+                <div id="muse-mode-tabs" class="grid grid-cols-2 gap-2 bg-indigo-50/80 p-1.5 rounded-xl border border-indigo-100">
+                    <button id="muse-tab-single" type="button" onclick="window.switchMuseMode('single')" class="py-2 rounded-lg font-extrabold transition bg-white text-indigo-700 shadow-sm">
+                        📌 提醒這場活動
+                    </button>
+                    <button id="muse-tab-digest" type="button" onclick="window.switchMuseMode('digest')" class="py-2 rounded-lg font-extrabold transition text-indigo-500 hover:text-indigo-700">
+                        📡 定期追蹤全部新活動
+                    </button>
+                </div>
+
+                <!-- 活動目標摘要 -->
+                <div id="muse-target-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 leading-relaxed"></div>
+
+                <!-- 提醒時機勾選 -->
+                <div id="muse-timing-box" class="space-y-2">
+                    <p class="font-black text-slate-700"><i class="far fa-bell text-indigo-500 mr-1.5"></i>選擇機器人提醒時機：</p>
+                    <div id="muse-single-timings" class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 cursor-pointer">
+                            <input type="checkbox" id="muse-opt-deadline" checked onchange="window.refreshMusePromptPreview()" class="accent-indigo-600 w-4 h-4">
+                            <span class="font-bold text-slate-700">報名截止前 1 天</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 cursor-pointer">
+                            <input type="checkbox" id="muse-opt-day" checked onchange="window.refreshMusePromptPreview()" class="accent-indigo-600 w-4 h-4">
+                            <span class="font-bold text-slate-700">活動前 1 天</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 cursor-pointer">
+                            <input type="checkbox" id="muse-opt-3h" onchange="window.refreshMusePromptPreview()" class="accent-indigo-600 w-4 h-4">
+                            <span class="font-bold text-slate-700">活動前 3 小時</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 cursor-pointer">
+                            <input type="checkbox" id="muse-opt-1h" onchange="window.refreshMusePromptPreview()" class="accent-indigo-600 w-4 h-4">
+                            <span class="font-bold text-slate-700">活動前 1 小時</span>
+                        </label>
+                    </div>
+                    <div id="muse-digest-timings" class="hidden">
+                        <select id="muse-digest-freq" onchange="window.refreshMusePromptPreview()" class="w-full px-3 py-2.5 rounded-lg border border-indigo-200 bg-white font-bold text-slate-700 focus:outline-none focus:border-indigo-500">
+                            <option value="每週一上午 09:00">每週一上午 09:00 檢查探探里山新活動</option>
+                            <option value="每週五上午 09:00">每週五上午 09:00 提醒週末與近期活動</option>
+                            <option value="每天上午 09:00">每天上午 09:00 檢查是否有新上架活動</option>
+                            <option value="僅立即整理一次">不排程，請立即幫我整理目前開放活動</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 生成的 Muse 指令預覽 -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label for="muse-prompt-preview" class="font-black text-slate-700"><i class="fas fa-comment-dots text-violet-500 mr-1.5"></i>要交給 muse.ai 的指令（已自動帶入活動資料）：</label>
+                        <button type="button" onclick="window.copyMusePrompt()" class="text-[11px] font-black text-indigo-600 hover:text-indigo-800 underline">一鍵複製</button>
+                    </div>
+                    <textarea id="muse-prompt-preview" rows="5" class="w-full p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 text-slate-800 font-medium leading-relaxed focus:outline-none focus:border-indigo-500 focus:bg-white"></textarea>
+                </div>
+
+                <!-- 主要操作按鈕 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="window.launchMuseWithPrompt()" class="py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-black shadow-md transition flex items-center justify-center gap-2">
+                        <i class="fas fa-rocket"></i> 一鍵開啟 muse.ai
+                    </button>
+                    <button type="button" onclick="window.copyMusePrompt()" class="py-3 px-4 rounded-xl bg-white border-2 border-indigo-500 text-indigo-700 hover:bg-indigo-50 font-black transition flex items-center justify-center gap-2">
+                        <i class="fas fa-copy"></i> 複製指令貼到 Muse
+                    </button>
+                </div>
+
+                <!-- 進階方式：Muse Mail 轉寄 ＆ 下載 .ics 鬧鐘行事曆 -->
+                <div class="pt-3 border-t border-dashed border-slate-200 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="muse-mail-input" type="email" placeholder="選填：輸入您的 @muse.ai 專屬信箱" oninput="window.saveMuseMailAddress(this.value)" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:border-indigo-500">
+                        <button type="button" onclick="window.sendToMuseMail()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold whitespace-nowrap flex items-center justify-center gap-1.5">
+                            <i class="fas fa-envelope"></i> 寄到 Muse Mail
+                        </button>
+                    </div>
+                    <button type="button" onclick="window.downloadMuseIcs()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-extrabold transition flex items-center justify-center gap-2">
+                        <i class="fas fa-calendar-alt text-emerald-600"></i>
+                        <span id="muse-ics-btn-label">下載 .ics 行事曆提醒檔（含鬧鐘，可同步 Muse 行事曆）</span>
+                    </button>
+                </div>
+
+                <!-- 如何在瀏覽器將 Muse 加入本網頁與安全提醒 -->
+                <details class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-amber-950">
+                    <summary class="font-black cursor-pointer flex items-center gap-1.5">
+                        <i class="fas fa-circle-question text-amber-600"></i> 如何讓 muse.ai 直接加入網頁並自動讀取？
+                    </summary>
+                    <ol class="list-decimal pl-5 mt-2 space-y-1 text-[11.5px] leading-relaxed">
+                        <li><b>電腦版側邊欄：</b>於 Chrome 安裝「Muse from Meta」擴充功能後，開啟本頁時即可在右側邊欄讓 Muse 直接讀取本頁內建的 <code>schema.org/Event</code> 結構化活動資料。</li>
+                        <li><b>雲端自動追蹤：</b>本站已提供專屬讀取指引 <code>muse.md</code> 與即時唯讀活動資料網址，點上方「一鍵開啟 muse.ai」或貼上指令後，即使關閉網頁，Muse 也會依時間在背景通知您。</li>
+                        <li><b>隱私與安全：</b>本站<b>不會</b>索取您的 Muse 帳號或密碼；您在 <code>muse.ai</code> 管理的信箱地址僅暫存於您自己的瀏覽器中。</li>
+                    </ol>
+                </details>
+            </div>
+        </div>
+    </div>
+
     <!-- 系統核心腳本 -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
@@ -425,6 +540,356 @@
         window.toggleExpiredSection = function() {
             window.isExpiredExpanded = !window.isExpiredExpanded;
             window.renderEventsListUI();
+        };
+
+        // ================= 🤖 Meta Muse AI (muse.ai) 活動讀取與提醒整合 =================
+        const MUSE_EVENTS_API_URL = 'https://firestore.googleapis.com/v1/projects/sustainable-tourism-65025/databases/(default)/documents/system_messages/event_schedule';
+        const MUSE_GUIDE_URL = 'https://farmcmd.github.io/ESGT/muse.md';
+        const MUSE_MAIL_LS_KEY = 'satoyama_user_muse_mail_v1';
+
+        window.museModalState = { mode: 'digest', event: null };
+        window.latestProcessedEvents = [];
+
+        function getMuseEventUrl(ev) {
+            const url = new URL('https://farmcmd.github.io/ESGT/events.html');
+            if (ev) url.searchParams.set('id', ev._shortId || window.getEventStableId(ev));
+            return url.toString();
+        }
+
+        // 動態將所有開放中活動寫入 JSON-LD (schema.org/Event)，供 Muse 側邊欄與 AI 爬蟲讀取
+        function updateEventsJsonLd(processedEvents) {
+            const el = document.getElementById('events-jsonld');
+            if (!el) return;
+            const active = (processedEvents || []).filter(e => !e.isExpired);
+            const items = active.map((ev, idx) => {
+                const startObj = window.parseEventDateObj(ev.date);
+                const startDateIso = startObj
+                    ? `${startObj.getFullYear()}-${String(startObj.getMonth() + 1).padStart(2, '0')}-${String(startObj.getDate()).padStart(2, '0')}`
+                    : (ev.date || '');
+                const evUrl = getMuseEventUrl(ev);
+                const descParts = [
+                    ev.time ? `辦理時間：${ev.time}` : '',
+                    ev.deadline ? `報名截止：${ev.deadline}` : '',
+                    ev.flow ? `活動流程：${ev.flow}` : '',
+                    ev.remark ? `活動備註：${ev.remark}` : '',
+                    ev.regMethod ? `報名說明：${ev.regMethod}` : ''
+                ].filter(Boolean);
+                return {
+                    '@type': 'ListItem',
+                    position: idx + 1,
+                    item: {
+                        '@type': 'Event',
+                        name: ev.name || '探探里山活動',
+                        startDate: startDateIso,
+                        eventStatus: 'https://schema.org/EventScheduled',
+                        location: {
+                            '@type': 'Place',
+                            name: ev.location || '水里里山基地',
+                            address: ev.location || '南投縣水里鄉'
+                        },
+                        organizer: {
+                            '@type': 'Organization',
+                            name: ev.exec || ev.executor || '探探里山團隊',
+                            url: 'https://farmcmd.github.io/ESGT/'
+                        },
+                        description: descParts.join('｜'),
+                        url: evUrl,
+                        offers: {
+                            '@type': 'Offer',
+                            url: evUrl,
+                            availability: ev.isRegistrationOpen === false ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock'
+                        }
+                    }
+                };
+            });
+            el.textContent = JSON.stringify({
+                '@context': 'https://schema.org',
+                '@type': 'ItemList',
+                name: '探探里山最新活動訊息與報名清單',
+                description: '探探里山永續旅遊與食農教育活動列表，支援 Muse AI (muse.ai) 讀取與提醒',
+                url: 'https://farmcmd.github.io/ESGT/events.html',
+                itemListElement: items
+            });
+        }
+
+        function buildMusePromptText() {
+            const { mode, event: ev } = window.museModalState;
+            if (mode === 'single' && ev) {
+                const timings = [];
+                if (document.getElementById('muse-opt-deadline')?.checked && ev.deadline) {
+                    timings.push(`報名截止（${ev.deadline}）前 1 天`);
+                }
+                if (document.getElementById('muse-opt-day')?.checked) timings.push('活動前 1 天');
+                if (document.getElementById('muse-opt-3h')?.checked) timings.push('活動前 3 小時');
+                if (document.getElementById('muse-opt-1h')?.checked) timings.push('活動前 1 小時');
+                const timingText = timings.length > 0 ? timings.join('、') : '活動前 1 天';
+                const evUrl = getMuseEventUrl(ev);
+
+                return [
+                    `請用繁體中文幫我記住這場「探探里山」活動並設定機器人提醒：`,
+                    `• 活動名稱：${ev.name || '未命名活動'}`,
+                    `• 辦理日期：${ev.date || '請見網頁'}${ev.time ? `（時間：${ev.time}）` : ''}`,
+                    `• 活動地點：${ev.location || '水里里山基地'}`,
+                    `• 執行單位：${ev.exec || ev.executor || '里山團隊'}`,
+                    ev.deadline ? `• 報名截止：${ev.deadline}` : '',
+                    ev.remark ? `• 注意事項：${ev.remark}` : '',
+                    `• 活動專屬連結：${evUrl}`,
+                    ``,
+                    `請在【${timingText}】主動發訊息提醒我，並先幫我整理重點與建議攜帶物品。（請勿自動幫我送出報名，只需提醒與整理即可。）`
+                ].filter(line => line !== '').join('\n');
+            }
+
+            const freq = document.getElementById('muse-digest-freq')?.value || '每週一上午 09:00';
+            const activeList = (window.latestProcessedEvents || []).filter(e => !e.isExpired);
+            const previewLines = activeList.slice(0, 6).map((item, i) =>
+                `${i + 1}. ${item.name}｜${item.date || ''}${item.time ? ` ${item.time}` : ''}｜${item.location || '水里里山基地'}（截止：${item.deadline || '詳見網頁'}）`
+            );
+            const scheduleLine = freq === '僅立即整理一次'
+                ? '請立即讀取上方即時資料並為我整理一份清楚的活動清單與建議報名時程。'
+                : `請設定排程於【${freq}】自動重新讀取上述活動資料；若有新上架且尚未過期的活動，或即將截止報名的場次，請主動通知我並詢問是否要幫我加入提醒。`;
+
+            return [
+                `請用繁體中文協助我追蹤「探探里山永續旅遊平台（ESGT）」的最新活動：`,
+                `• 活動網頁：https://farmcmd.github.io/ESGT/events.html`,
+                `• Muse AI 讀取指引：${MUSE_GUIDE_URL}`,
+                `• 即時活動唯讀 JSON API：${MUSE_EVENTS_API_URL}`,
+                previewLines.length > 0 ? `\n目前已開放活動參考（共 ${activeList.length} 場）：\n${previewLines.join('\n')}` : '',
+                ``,
+                scheduleLine,
+                `（安全原則：僅讀取公開活動資訊與建立提醒，切勿未經確認代為報名。）`
+            ].filter(Boolean).join('\n');
+        }
+
+        function updateMuseModalTargetUI() {
+            const { mode, event: ev } = window.museModalState;
+            const tabSingle = document.getElementById('muse-tab-single');
+            const tabDigest = document.getElementById('muse-tab-digest');
+            const singleTimings = document.getElementById('muse-single-timings');
+            const digestTimings = document.getElementById('muse-digest-timings');
+            const targetBox = document.getElementById('muse-target-box');
+            const icsLabel = document.getElementById('muse-ics-btn-label');
+
+            if (tabSingle) {
+                tabSingle.className = mode === 'single'
+                    ? 'py-2 rounded-lg font-extrabold transition bg-white text-indigo-700 shadow-sm'
+                    : 'py-2 rounded-lg font-extrabold transition text-indigo-500 hover:text-indigo-700';
+                tabSingle.disabled = !ev;
+                if (!ev) tabSingle.classList.add('opacity-40', 'cursor-not-allowed');
+            }
+            if (tabDigest) {
+                tabDigest.className = mode === 'digest'
+                    ? 'py-2 rounded-lg font-extrabold transition bg-white text-indigo-700 shadow-sm'
+                    : 'py-2 rounded-lg font-extrabold transition text-indigo-500 hover:text-indigo-700';
+            }
+            singleTimings?.classList.toggle('hidden', mode !== 'single');
+            digestTimings?.classList.toggle('hidden', mode !== 'digest');
+
+            if (targetBox) {
+                if (mode === 'single' && ev) {
+                    targetBox.innerHTML = `
+                        <div class="font-black text-indigo-900 text-sm mb-1">${window.escapeHtml(ev.name || '')}</div>
+                        <div class="text-slate-600">📅 ${window.escapeHtml(ev.date || '')}${ev.time ? ` ${window.escapeHtml(ev.time)}` : ''} ｜ 📍 ${window.escapeHtml(ev.location || '水里里山基地')}</div>
+                        ${ev.deadline ? `<div class="text-rose-600 font-bold mt-0.5">⏳ 報名截止：${window.escapeHtml(ev.deadline)}</div>` : ''}
+                    `;
+                } else {
+                    const activeCnt = (window.latestProcessedEvents || []).filter(e => !e.isExpired).length;
+                    targetBox.innerHTML = `
+                        <div class="font-black text-indigo-900 text-sm mb-1">📡 全站開放活動自動追蹤（目前共 ${activeCnt} 場開放中）</div>
+                        <div class="text-slate-600">將帶入本站機器人專屬讀取檔 <b>muse.md</b> 與即時公開活動 JSON，讓您的 Muse 在背景定期幫您盯新活動與報名截止日。</div>
+                    `;
+                }
+            }
+            if (icsLabel) {
+                icsLabel.textContent = (mode === 'single' && ev)
+                    ? '下載此活動 .ics 行事曆提醒檔（含鬧鐘，可同步 Muse）'
+                    : '下載全部開放活動 .ics 行事曆包（含鬧鐘，可同步 Muse）';
+            }
+        }
+
+        window.refreshMusePromptPreview = function() {
+            const ta = document.getElementById('muse-prompt-preview');
+            if (ta) ta.value = buildMusePromptText();
+        };
+
+        window.switchMuseMode = function(mode) {
+            if (mode === 'single' && !window.museModalState.event) {
+                window.showToast('ℹ️ 請從特定活動卡片點擊「🤖 Muse 提醒」以選擇單場活動');
+                return;
+            }
+            window.museModalState.mode = mode;
+            updateMuseModalTargetUI();
+            window.refreshMusePromptPreview();
+        };
+
+        window.openMuseHubModal = function() {
+            window.museModalState = { mode: 'digest', event: null };
+            const mailInput = document.getElementById('muse-mail-input');
+            if (mailInput) {
+                try { mailInput.value = localStorage.getItem(MUSE_MAIL_LS_KEY) || ''; } catch (e) {}
+            }
+            updateMuseModalTargetUI();
+            window.refreshMusePromptPreview();
+            window.openModal('muse-reminder-modal');
+        };
+
+        window.openMuseEventModal = function(shortId, encodedEventName) {
+            const eventName = decodeURIComponent(encodedEventName);
+            const ev = (window.latestProcessedEvents || []).find(e => e._shortId === shortId || e.name === eventName)
+                || (window.currentEventsList || []).find(e => e.name === eventName)
+                || null;
+            if (!ev) {
+                window.openMuseHubModal();
+                return;
+            }
+            window.museModalState = { mode: 'single', event: ev };
+            const mailInput = document.getElementById('muse-mail-input');
+            if (mailInput) {
+                try { mailInput.value = localStorage.getItem(MUSE_MAIL_LS_KEY) || ''; } catch (e) {}
+            }
+            updateMuseModalTargetUI();
+            window.refreshMusePromptPreview();
+            window.openModal('muse-reminder-modal');
+        };
+
+        window.copyMusePrompt = function() {
+            const txt = document.getElementById('muse-prompt-preview')?.value || buildMusePromptText();
+            window.copyTextToClipboard(
+                txt,
+                '📋 已複製 Muse 活動提醒指令！請貼到 muse.ai 對話框送出',
+                '🚨 複製失敗，請手動選取上方文字框複製'
+            );
+        };
+
+        window.launchMuseWithPrompt = async function() {
+            const fullText = document.getElementById('muse-prompt-preview')?.value || buildMusePromptText();
+            // 同步備份至剪貼簿，確保若瀏覽器或網址長度限制時使用者可直接貼上
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(fullText);
+                }
+            } catch (e) {}
+
+            let promptForUrl = fullText;
+            if (encodeURIComponent(fullText).length > 1800) {
+                const { mode, event: ev } = window.museModalState;
+                promptForUrl = (mode === 'single' && ev)
+                    ? `請用繁體中文幫我讀取探探里山活動「${ev.name}」（日期：${ev.date || ''}、連結：${getMuseEventUrl(ev)}），並設定活動前 1 天與報名截止前 1 天提醒。`
+                    : `請用繁體中文讀取 ${MUSE_GUIDE_URL} 與即時活動 API ${MUSE_EVENTS_API_URL}，幫我追蹤探探里山最新活動並定期提醒。`;
+                window.showToast('🚀 已開啟 muse.ai（完整指令亦已複製，可直接貼上）');
+            } else {
+                window.showToast('🚀 正在開啟 muse.ai（指令亦已備份至剪貼簿）');
+            }
+            const museUrl = `https://muse.ai/?prompt=${encodeURIComponent(promptForUrl)}`;
+            window.open(museUrl, '_blank', 'noopener,noreferrer');
+        };
+
+        window.saveMuseMailAddress = function(val) {
+            try { localStorage.setItem(MUSE_MAIL_LS_KEY, String(val || '').trim()); } catch (e) {}
+        };
+
+        window.sendToMuseMail = function() {
+            const mail = (document.getElementById('muse-mail-input')?.value || '').trim();
+            if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+                window.showToast('⚠️ 請輸入正確的 Email 格式（例：yourname@muse.ai）');
+                return;
+            }
+            const body = document.getElementById('muse-prompt-preview')?.value || buildMusePromptText();
+            const { mode, event: ev } = window.museModalState;
+            const subject = (mode === 'single' && ev)
+                ? `探探里山活動提醒：${ev.name}`
+                : '探探里山最新活動追蹤與定期提醒';
+            window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            window.showToast(mail ? '✉️ 已開啟寄信程式，寄出後 Muse Mail 會自動收信！' : '✉️ 已開啟寄信程式，請填入您的 @muse.ai 信箱寄出');
+        };
+
+        function escapeIcsText(str) {
+            return String(str || '')
+                .replace(/\\/g, '\\\\')
+                .replace(/;/g, '\\;')
+                .replace(/,/g, '\\,')
+                .replace(/\r?\n/g, '\\n');
+        }
+
+        function buildIcsAlarmBlock(trigger, description) {
+            return [
+                'BEGIN:VALARM',
+                `TRIGGER:${trigger}`,
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${escapeIcsText(description)}`,
+                'END:VALARM'
+            ];
+        }
+
+        window.downloadMuseIcs = function() {
+            const { mode, event: ev } = window.museModalState;
+            const targets = (mode === 'single' && ev)
+                ? [ev]
+                : (window.latestProcessedEvents || []).filter(e => !e.isExpired);
+
+            if (targets.length === 0) {
+                window.showToast('⚠️ 目前沒有可匯出的開放活動');
+                return;
+            }
+
+            const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+            const lines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//TantanSatoyama ESGT//Events & Muse AI//ZH-TW',
+                'CALSCALE:GREGORIAN',
+                'METHOD:PUBLISH',
+                'X-WR-CALNAME:探探里山永續旅遊活動',
+                'X-WR-TIMEZONE:Asia/Taipei'
+            ];
+
+            let count = 0;
+            targets.forEach(item => {
+                const startObj = window.parseEventDateObj(item.date);
+                if (!startObj) return;
+                const nextObj = new Date(startObj);
+                nextObj.setDate(nextObj.getDate() + 1);
+                const fmtDate = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+                const uid = `${item._shortId || window.getEventStableId(item)}@esgt-satoyama.github.io`;
+                const desc = [
+                    item.time ? `辦理時間：${item.time}` : '',
+                    item.deadline ? `報名截止：${item.deadline}` : '',
+                    `執行單位：${item.exec || item.executor || '里山團隊'}`,
+                    item.remark ? `活動備註：${item.remark}` : '',
+                    `活動連結：${getMuseEventUrl(item)}`
+                ].filter(Boolean).join('\n');
+
+                lines.push(
+                    'BEGIN:VEVENT',
+                    `UID:${uid}`,
+                    `DTSTAMP:${nowStamp}`,
+                    `DTSTART;VALUE=DATE:${fmtDate(startObj)}`,
+                    `DTEND;VALUE=DATE:${fmtDate(nextObj)}`,
+                    `SUMMARY:${escapeIcsText(`探探里山｜${item.name}`)}`,
+                    `LOCATION:${escapeIcsText(item.location || '水里里山基地')}`,
+                    `DESCRIPTION:${escapeIcsText(desc)}`,
+                    `URL:${getMuseEventUrl(item)}`,
+                    ...buildIcsAlarmBlock('-P1D', `明天有探探里山活動：${item.name}`),
+                    ...buildIcsAlarmBlock('-PT3H', `提醒您即將開始：${item.name}`),
+                    'END:VEVENT'
+                );
+                count++;
+            });
+
+            if (count === 0) {
+                window.showToast('⚠️ 活動日期格式無法轉成行事曆檔');
+                return;
+            }
+            lines.push('END:VCALENDAR');
+
+            const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = (mode === 'single' && ev)
+                ? `探探里山_${(ev.name || '活動').replace(/[\\/:*?"<>|\s]+/g, '_')}.ics`
+                : '探探里山_全部開放活動行事曆.ics';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+            window.showToast(`📅 已下載 ${count} 場活動的 .ics 行事曆檔（含提前鬧鐘）！`);
         };
 
         // XSS 安全跳脫與網址驗證工具
@@ -1217,6 +1682,10 @@
                 };
             });
 
+            // 保存最新處理清單並即時更新 JSON-LD，供 Muse AI 側邊欄與機器人讀取
+            window.latestProcessedEvents = processedEvents;
+            updateEventsJsonLd(processedEvents);
+
             // 若深層連結 ?id=... 指向某場已結束活動，先自動展開已結束區再執行定位
             let deepLinkParam = '';
             if (!window.hasHandledDeepLink) {
@@ -1446,9 +1915,10 @@
                             <div class="flex flex-col items-start w-full lg:w-auto flex-grow">
                                 ${bottomRegStatusHtml}
                             </div>
-                            <div class="flex flex-col sm:flex-row justify-end items-center w-full lg:w-auto gap-2.5 shrink-0">
+                            <div class="flex flex-wrap sm:flex-nowrap justify-end items-center w-full lg:w-auto gap-2 shrink-0">
                                 ${quickRegBtnHtml}
-                                <button onclick="${safeCalendarUrl !== '#' ? `window.open('${safeCalendarUrl}', '_blank', 'noopener,noreferrer')` : `window.showToast('活動日期格式異常，無法產生行事曆連結')`}" class="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition text-sm font-bold shadow-sm flex items-center justify-center"><i class="far fa-calendar-plus mr-1.5 text-blue-500 text-lg"></i> 加入行事曆</button>
+                                <button type="button" onclick="window.openMuseEventModal('${shortId}', '${safeEventName}')" class="shrink-0 flex-1 sm:flex-initial px-3.5 py-2.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-xl hover:bg-indigo-100 transition text-sm font-extrabold shadow-sm flex items-center justify-center whitespace-nowrap" title="交給 muse.ai 機器人提醒此活動"><i class="fas fa-robot mr-1.5 text-indigo-600"></i> Muse 提醒</button>
+                                <button onclick="${safeCalendarUrl !== '#' ? `window.open('${safeCalendarUrl}', '_blank', 'noopener,noreferrer')` : `window.showToast('活動日期格式異常，無法產生行事曆連結')`}" class="shrink-0 flex-1 sm:flex-initial px-3.5 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition text-sm font-bold shadow-sm flex items-center justify-center whitespace-nowrap"><i class="far fa-calendar-plus mr-1.5 text-blue-500 text-lg"></i> 行事曆</button>
                             </div>
                         </div>
                     </article>`;
