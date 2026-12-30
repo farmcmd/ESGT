@@ -10,9 +10,8 @@
     <meta property="og:title" content="探探里山ESGT最新活動訊息與報名專區/快速報名平台">
     <meta property="og:description" content="點擊查看探探里山最新活動資訊，體驗永續旅遊與食農教育，立即使用 LINE 快速報名！">
     
-    <!-- ✨ 核心升級：加入吸睛的全站通用預覽圖片 (og:image) -->
-    <!-- 這張圖將成為 LINE/FB 抓取時顯示的大圖，建議後續可替換為貴單位的專屬設計 Banner -->
-    <meta property="og:image" content="https://images.unsplash.com/photo-1542273917363-3b1817f69a2d?q=80&w=1200&auto=format&fit=crop">
+    <!-- 社群分享預覽圖片 (og:image)：使用本專案專屬里山生態島主視覺 -->
+    <meta property="og:image" content="https://farmcmd.github.io/ESGT/images/satoyama_hero.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     
@@ -28,6 +27,7 @@
     <!-- 外部資源載入 -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- LINE SDK 異步載入與提前初始化 -->
@@ -73,6 +73,27 @@
             transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
         #custom-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* 篩選頁籤樣式 */
+        .filter-tab-btn {
+            transition: all 0.2s ease;
+        }
+        .filter-tab-btn.active {
+            background: linear-gradient(135deg, #2C3E28, #4A6741);
+            color: #ffffff;
+            border-color: #2C3E28;
+            box-shadow: 0 4px 12px rgba(44, 62, 40, 0.22);
+        }
+        .filter-tab-btn.active .tab-badge {
+            background: rgba(255, 255, 255, 0.22);
+            color: #fef08a;
+        }
+        /* QR Code 容器內部圖片置中 */
+        #qr-code-container img, #qr-code-container canvas {
+            margin: 0 auto;
+            display: block;
+            border-radius: 0.5rem;
+        }
     </style>
 </head>
 <body class="font-sans antialiased">
@@ -91,22 +112,55 @@
     </header>
 
     <main class="container mx-auto p-4 md:p-8 relative z-20 -mt-6">
-        <div class="bg-white p-6 md:p-8 rounded-2xl shadow-xl border border-gray-100">
-            <div class="flex flex-wrap justify-between items-center mb-6 pb-6 border-b border-gray-100 gap-4">
+        <div class="bg-white p-5 md:p-8 rounded-2xl shadow-xl border border-gray-100">
+            <!-- 標題與快捷導覽列 -->
+            <div class="flex flex-wrap justify-between items-center mb-5 pb-5 border-b border-gray-100 gap-4">
                 <div>
                     <h2 class="text-2xl font-black text-gray-800 flex items-center gap-2"><i class="fas fa-calendar-check text-yellow-500"></i> 近期開放活動</h2>
+                    <p id="events-summary-text" class="text-xs font-bold text-gray-400 mt-1">正在整理活動清單...</p>
                 </div>
-                <div class="flex gap-2">
-                    <!-- ✨ 路由還原 1：依據截圖證據，拔除 dashboard.html -->
-                    <a href="https://farmcmd.github.io/ESGT/" class="px-5 py-2.5 bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 text-sm font-bold rounded-xl transition-all shadow-sm flex items-center group">
-                        <i class="fas fa-home mr-2 text-gray-400 group-hover:text-gray-600 transition-colors"></i> 前往主系統
+                <div class="flex flex-wrap gap-2">
+                    <a href="eco_landscape.html" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold rounded-xl transition-all shadow-sm flex items-center">
+                        <i class="fas fa-seedling mr-1.5 text-emerald-600"></i> 里山生態島
+                    </a>
+                    <a href="my_observations.html" class="px-3.5 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs sm:text-sm font-bold rounded-xl transition-all shadow-sm flex items-center">
+                        <i class="fas fa-book-open mr-1.5 text-sky-600"></i> 觀測書冊庫
+                    </a>
+                    <a href="https://farmcmd.github.io/ESGT/" class="px-4 py-2 bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 text-xs sm:text-sm font-bold rounded-xl transition-all shadow-sm flex items-center group">
+                        <i class="fas fa-home mr-1.5 text-gray-400 group-hover:text-gray-600 transition-colors"></i> 前往主系統
                     </a>
                 </div>
             </div>
 
-            <!-- 活動卡片容器 -->
-            <div id="event-schedule-container" class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-h-[300px]">
-                <div class="col-span-full py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
+            <!-- 篩選頁籤與關鍵字搜尋列 -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+                    <button id="tab-all" type="button" onclick="window.setEventFilter('all')" class="filter-tab-btn active shrink-0 px-3.5 py-2 rounded-full border border-gray-200 bg-gray-50 text-gray-700 text-xs font-extrabold flex items-center gap-1.5">
+                        <i class="fas fa-layer-group"></i> 全部
+                        <span id="badge-all" class="tab-badge px-1.5 py-0.5 rounded-full bg-gray-200 text-gray-600 text-[10px] font-black leading-none">0</span>
+                    </button>
+                    <button id="tab-active" type="button" onclick="window.setEventFilter('active')" class="filter-tab-btn shrink-0 px-3.5 py-2 rounded-full border border-gray-200 bg-white hover:border-emerald-300 text-gray-700 text-xs font-extrabold flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 開放報名／進行中
+                        <span id="badge-active" class="tab-badge px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black leading-none">0</span>
+                    </button>
+                    <button id="tab-expired" type="button" onclick="window.setEventFilter('expired')" class="filter-tab-btn shrink-0 px-3.5 py-2 rounded-full border border-gray-200 bg-white hover:border-gray-300 text-gray-600 text-xs font-extrabold flex items-center gap-1.5">
+                        <i class="fas fa-flag-checkered text-gray-400"></i> 已結束
+                        <span id="badge-expired" class="tab-badge px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-black leading-none">0</span>
+                    </button>
+                </div>
+
+                <div class="relative w-full md:w-72 shrink-0">
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                    <input id="event-search-input" type="text" oninput="window.handleEventSearch(this.value)" placeholder="搜尋活動名稱、地點、單位..." class="w-full pl-9 pr-8 py-2 text-xs font-bold text-gray-700 bg-gray-50 focus:bg-white border border-gray-200 focus:border-emerald-500 rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-100 transition-all">
+                    <button id="event-search-clear" type="button" onclick="window.clearEventSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 text-[10px] flex items-center justify-center transition-colors" title="清除搜尋">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 活動卡片容器（進行中 + 可摺疊已結束區） -->
+            <div id="event-schedule-container" class="space-y-6 min-h-[260px]">
+                <div class="py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
                     <i class="fas fa-circle-notch fa-spin text-3xl text-yellow-400 mb-3"></i>
                     <span class="font-bold tracking-widest">正在從雲端載入最新活動...</span>
                 </div>
@@ -280,8 +334,8 @@
             <h3 class="text-lg font-black text-gray-800 mb-2">掃描 QR Code</h3>
             <p id="qr-event-name" class="text-[13px] font-bold text-blue-600 mb-4 bg-blue-50 py-1.5 px-3 rounded-lg truncate border border-blue-100"></p>
             
-            <div class="bg-white p-2 rounded-xl border border-gray-200 shadow-sm flex justify-center items-center mb-4 mx-auto w-fit">
-                <img id="qr-code-img" src="" alt="QR Code" class="w-44 h-44 object-contain">
+            <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm flex justify-center items-center mb-4 mx-auto w-fit min-w-[200px] min-h-[200px]">
+                <div id="qr-code-container" aria-label="QR Code"></div>
             </div>
             
             <!-- ✨ 新增：網址顯示與複製按鈕 -->
@@ -325,22 +379,143 @@
     <!-- 系統核心腳本 -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
-        import { getFirestore, collection, doc, addDoc, onSnapshot, serverTimestamp, query, where, getDocs, getDoc, updateDoc, setDoc, getCountFromServer } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, onSnapshot, serverTimestamp, query, where, getDocs, getDoc, updateDoc, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
 
         // ==========================================
-        // 1. 全局函數與狀態綁定
+        // 1. 全局函數、安全工具與狀態綁定
         // ==========================================
         const firebaseConfig = { apiKey: "AIzaSyCEH65YbNirj_IRmtsIJZS-HNEbsRBBsSQ", authDomain: "sustainable-tourism-65025.firebaseapp.com", projectId: "sustainable-tourism-65025" };
         let db = null, auth = null;
+        const ADMIN_PASSWORDS = ['545366', '772059', 'mori2025'];
         
         window.currentEventsList = [];
         window.globalEventRegistrations = {};
-        window.hiddenRegEvents = new Set();
         window.hasHandledDeepLink = false;
-        window.isRegSnapshotLoaded = false;
         window.toastTimer = null;
-        window.pendingImportCardId = null; 
+        window.pendingImportCardId = null;
+        window.eventFilterMode = 'all'; // 'all' | 'active' | 'expired'
+        window.eventSearchQuery = '';
+        window.isExpiredExpanded = false; // 「全部」檢視下預設摺疊已結束活動
+
+        // 切換活動篩選頁籤
+        window.setEventFilter = function(mode) {
+            window.eventFilterMode = mode;
+            ['all', 'active', 'expired'].forEach(key => {
+                const btn = document.getElementById(`tab-${key}`);
+                if (btn) btn.classList.toggle('active', key === mode);
+            });
+            window.renderEventsListUI();
+        };
+
+        // 搜尋活動關鍵字
+        window.handleEventSearch = function(val) {
+            window.eventSearchQuery = String(val || '').trim();
+            const clearBtn = document.getElementById('event-search-clear');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !window.eventSearchQuery);
+            window.renderEventsListUI();
+        };
+
+        window.clearEventSearch = function() {
+            const input = document.getElementById('event-search-input');
+            if (input) input.value = '';
+            window.handleEventSearch('');
+        };
+
+        window.toggleExpiredSection = function() {
+            window.isExpiredExpanded = !window.isExpiredExpanded;
+            window.renderEventsListUI();
+        };
+
+        // XSS 安全跳脫與網址驗證工具
+        window.escapeHtml = function(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
+        window.safeHttpUrl = function(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string') return '';
+            const trimmed = rawUrl.trim();
+            if (!trimmed) return '';
+            const candidate = /^www\./i.test(trimmed) ? 'https://' + trimmed : trimmed;
+            try {
+                const parsed = new URL(candidate);
+                if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                    return parsed.toString();
+                }
+            } catch (e) {}
+            return '';
+        };
+
+        window.linkifyEscapedText = function(rawText) {
+            const safeText = window.escapeHtml(rawText);
+            const urlRegex = /(https?:\/\/[^\s<>"']+)|(www\.[^\s<>"']+)/g;
+            return safeText.replace(urlRegex, (match) => {
+                const rawHref = match.replace(/&amp;/g, '&');
+                const validUrl = window.safeHttpUrl(rawHref);
+                if (!validUrl) return match;
+                return `<a href="${window.escapeHtml(validUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold hover:text-blue-800 underline break-all bg-blue-50 px-1.5 py-0.5 rounded shadow-sm inline-block mx-0.5">${match}</a>`;
+            });
+        };
+
+        // 穩定活動識別碼：不隨列表排序變動，避免已分享 QR Code 與連結錯位
+        window.getEventStableId = function(ev) {
+            if (ev && ev.id && /^[A-Za-z0-9_-]{3,40}$/.test(String(ev.id))) {
+                return String(ev.id);
+            }
+            const dateMatch = (ev?.date || '').match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
+            const dateStr = dateMatch ? dateMatch[0].replace(/[\/\-\.]/g, '') : '00000000';
+            const nameStr = String(ev?.name || '');
+            let hash = 5381;
+            for (let i = 0; i < nameStr.length; i++) {
+                hash = ((hash << 5) + hash + nameStr.charCodeAt(i)) >>> 0;
+            }
+            const shortHash = hash.toString(36).toUpperCase().padStart(4, '0').slice(0, 6);
+            return `${dateStr}-${shortHash}`;
+        };
+
+        // 安全解析活動起始日期
+        window.parseEventDateObj = function(dateStr) {
+            if (!dateStr || typeof dateStr !== 'string') return null;
+            const dateMatch = dateStr.match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
+            const target = dateMatch ? dateMatch[0] : dateStr;
+            const parsed = new Date(target.replace(/[\-\.]/g, '/'));
+            return isNaN(parsed.getTime()) ? null : parsed;
+        };
+
+        // 現代剪貼簿複製（支援舊瀏覽器 fallback）
+        window.copyTextToClipboard = async function(text, successMsg, failMsg) {
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    window.showToast(successMsg);
+                    return true;
+                }
+            } catch (e) {}
+            const dummy = document.createElement('textarea');
+            dummy.value = text;
+            dummy.style.position = 'fixed';
+            dummy.style.left = '-9999px';
+            document.body.appendChild(dummy);
+            dummy.focus();
+            dummy.select();
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (err) {}
+            document.body.removeChild(dummy);
+            window.showToast(ok ? successMsg : (failMsg || '🚨 複製失敗，請手動複製網址'));
+            return ok;
+        };
+
+        // 安全 encodeURIComponent（連單引號與括號一起編碼，確保 inline handler 安全）
+        function encodeAttrParam(str) {
+            return encodeURIComponent(String(str ?? '')).replace(/'/g, '%27');
+        }
 
         let state = { lineUserId: '', playerCode: '' };
         function loadLocalData() {
@@ -352,9 +527,6 @@
                 state.playerCode = Math.random().toString(36).substring(2, 7).toUpperCase();
                 try { localStorage.setItem('shuilMoriData_v3.0', JSON.stringify(state)); } catch(e) {}
             }
-        }
-        function saveData() {
-            try { localStorage.setItem('shuilMoriData_v3.0', JSON.stringify(state)); } catch(e) {}
         }
         loadLocalData();
 
@@ -370,29 +542,51 @@
         window.openModal = function(modalId) { document.getElementById(modalId)?.classList.remove('hidden'); };
         window.closeModal = function(modalId) { document.getElementById(modalId)?.classList.add('hidden'); };
 
-        window.customPrompt = function(message, defaultValue, callback) {
-            const modal = document.getElementById('custom-prompt-modal'); const titleEl = document.getElementById('custom-prompt-title'); const inputEl = document.getElementById('custom-prompt-input');
-            const confirmBtn = document.getElementById('custom-prompt-confirm'); const cancelBtn = document.getElementById('custom-prompt-cancel');
-            if(!modal) return callback(defaultValue);
-            titleEl.textContent = message; inputEl.value = defaultValue;
-            confirmBtn.onclick = () => { window.closeModal('custom-prompt-modal'); callback(inputEl.value); };
-            cancelBtn.onclick = () => { window.closeModal('custom-prompt-modal'); callback(null); };
-            window.openModal('custom-prompt-modal'); setTimeout(() => { inputEl.focus(); inputEl.select(); }, 100);
+        window.customPrompt = function(message, defaultValue, callback, options = {}) {
+            const modal = document.getElementById('custom-prompt-modal');
+            const titleEl = document.getElementById('custom-prompt-title');
+            const inputEl = document.getElementById('custom-prompt-input');
+            const confirmBtn = document.getElementById('custom-prompt-confirm');
+            const cancelBtn = document.getElementById('custom-prompt-cancel');
+            if (!modal) return callback(defaultValue);
+
+            titleEl.textContent = message;
+            inputEl.type = options.isPassword ? 'password' : 'text';
+            inputEl.placeholder = options.placeholder || '';
+            inputEl.value = defaultValue || '';
+
+            const cleanup = () => {
+                inputEl.type = 'text';
+                inputEl.placeholder = '';
+                inputEl.onkeydown = null;
+            };
+            confirmBtn.onclick = () => {
+                const val = inputEl.value;
+                cleanup();
+                window.closeModal('custom-prompt-modal');
+                callback(val);
+            };
+            cancelBtn.onclick = () => {
+                cleanup();
+                window.closeModal('custom-prompt-modal');
+                callback(null);
+            };
+            inputEl.onkeydown = (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); confirmBtn.click(); }
+                else if (e.key === 'Escape') { e.preventDefault(); cancelBtn.click(); }
+            };
+
+            window.openModal('custom-prompt-modal');
+            setTimeout(() => { inputEl.focus(); if (!options.isPassword) inputEl.select(); }, 100);
         };
 
-        // ✨ 新增：複製當前網址功能
+        // 複製當前網址功能
         window.copyCurrentUrl = function() {
-            const dummy = document.createElement('input');
-            document.body.appendChild(dummy);
-            dummy.value = window.location.href;
-            dummy.select();
-            try {
-                document.execCommand('copy');
-                window.showToast('📋 網址已複製！請貼到 Chrome 或 Safari 開啟');
-            } catch (err) {
-                window.showToast('🚨 複製失敗，請手手複製網址');
-            }
-            document.body.removeChild(dummy);
+            window.copyTextToClipboard(
+                window.location.href,
+                '📋 網址已複製！請貼到 Chrome 或 Safari 開啟',
+                '🚨 複製失敗，請手動複製網址'
+            );
         };
 
         // ✨ 新增：智慧內建瀏覽器偵測引擎 (針對 FB/IG/Threads 攔截，放行 LINE)
@@ -441,13 +635,14 @@
 
         window.openDashboard = function(cardId) {
             const urlDisplay = document.getElementById(`display-url-${cardId}`);
-            if (urlDisplay && urlDisplay.value && urlDisplay.value.includes('#')) { window.open(urlDisplay.value, '_blank'); } 
+            const safeUrl = urlDisplay ? window.safeHttpUrl(urlDisplay.value) : '';
+            if (safeUrl) { window.open(safeUrl, '_blank', 'noopener,noreferrer'); }
             else { window.showToast('⚠️ 請先點擊選擇企業或政府儀表板！'); }
         };
 
         window.unlockAdminPanel = function(cardId) {
             window.customPrompt('🧙‍♂️ 請輸入管理員密碼：', '', (pwd) => {
-                if (pwd === '545366' || pwd === '772059' || pwd === 'mori2025') {
+                if (pwd && ADMIN_PASSWORDS.includes(pwd.trim())) {
                     const btnEnt = document.getElementById(`btn-ent-${cardId}`);
                     const btnGov = document.getElementById(`btn-gov-${cardId}`);
                     const btnImport = document.getElementById(`btn-import-${cardId}`);
@@ -457,7 +652,7 @@
                     [btnEnt, btnGov].forEach(btn => { 
                         if (btn) { 
                             btn.disabled = false; 
-                            btn.classList.remove('bg-gray-100', 'text-gray-400'); 
+                            btn.classList.remove('bg-gray-100', 'text-gray-400', 'cursor-not-allowed'); 
                             btn.classList.add('cursor-pointer'); 
                         } 
                     });
@@ -468,7 +663,7 @@
                             btnImport.innerHTML = '<i class="fas fa-search-plus animate-pulse mr-1"></i>導入卡片編號'; 
                             btnImport.className = "w-auto px-3 py-1.5 text-[11px] font-bold border rounded-lg text-center transition-all focus:outline-none flex items-center justify-center bg-blue-50 text-blue-600 border-blue-300 hover:bg-blue-100 shadow-sm cursor-pointer tracking-wide";
                         } else {
-                            btnImport.classList.remove('cursor-not-allowed');
+                            btnImport.classList.remove('cursor-not-allowed', 'opacity-90');
                             btnImport.classList.add('cursor-pointer', 'hover:bg-orange-100');
                         }
                     }
@@ -477,7 +672,64 @@
                     if (lockBtn) { lockBtn.innerHTML = '<i class="fas fa-unlock-alt text-green-500"></i>'; lockBtn.disabled = true; }
                     window.showToast('✨ 魔法解除！請點選企業或政府後，點擊導入按鈕勾選卡片。');
                 } else if (pwd !== null) { window.showToast('❌ 密碼錯誤！'); }
-            });
+            }, { isPassword: true, placeholder: '請輸入管理員密碼' });
+        };
+
+        // 補回遺失的 setLineGroupLink：供管理員設定或清除活動的 LINE 臨時群組連結
+        window.setLineGroupLink = function(shortId, encodedEventName, encodedCurrentLink) {
+            const eventName = decodeURIComponent(encodedEventName);
+            let currentLink = '';
+            try { currentLink = decodeURIComponent(encodedCurrentLink || ''); } catch (e) {}
+
+            window.customPrompt('🔐 請輸入管理員密碼以設定群組連結：', '', (pwd) => {
+                if (pwd === null) return;
+                if (!ADMIN_PASSWORDS.includes(pwd.trim())) {
+                    window.showToast('❌ 密碼錯誤！');
+                    return;
+                }
+                setTimeout(() => {
+                    window.customPrompt(
+                        `請貼上【${eventName}】的 LINE 群組連結（留空可清除）：`,
+                        currentLink,
+                        async (newLink) => {
+                            if (newLink === null) return;
+                            const trimmed = newLink.trim();
+                            let validUrl = '';
+                            if (trimmed) {
+                                validUrl = window.safeHttpUrl(trimmed);
+                                if (!validUrl) {
+                                    window.showToast('⚠️ 網址格式不正確，請以 https:// 或 http:// 開頭');
+                                    return;
+                                }
+                            }
+                            if (!db) {
+                                window.showToast('🚨 資料庫尚未連線，請稍後再試');
+                                return;
+                            }
+                            try {
+                                const docRef = doc(db, 'system_messages', 'event_schedule');
+                                const snap = await getDoc(docRef);
+                                if (!snap.exists()) {
+                                    window.showToast('❌ 找不到活動資料文件');
+                                    return;
+                                }
+                                const events = snap.data().events || [];
+                                const idx = events.findIndex(e => e.name === eventName);
+                                if (idx === -1) {
+                                    window.showToast('❌ 找不到對應活動紀錄');
+                                    return;
+                                }
+                                events[idx].lineGroupLink = validUrl;
+                                await updateDoc(docRef, { events });
+                                window.showToast(validUrl ? '✅ LINE 臨時群組連結已更新！' : '🧹 已清除 LINE 臨時群組連結');
+                            } catch (err) {
+                                window.showToast('🚨 更新失敗：' + (err.message || err));
+                            }
+                        },
+                        { placeholder: 'https://line.me/R/ti/g/...' }
+                    );
+                }, 120);
+            }, { isPassword: true, placeholder: '請輸入管理員密碼' });
         };
 
         window.toggleBoard = function(cardId, type) {
@@ -507,6 +759,7 @@
                 
                 if (!entActive && !govActive) {
                     btnImport.setAttribute('data-code', '');
+                    btnImport.setAttribute('data-url', '');
                     btnImport.innerHTML = '<i class="fas fa-search-plus animate-pulse mr-1"></i>導入卡片編號';
                     btnImport.className = "px-3 py-1.5 text-[11px] font-bold border rounded-lg text-center transition-all focus:outline-none flex items-center justify-center bg-blue-50 text-blue-600 border-blue-300 hover:bg-blue-100 shadow-sm cursor-pointer tracking-wide w-auto";
                 }
@@ -612,19 +865,18 @@
                 } catch(e) {}
             }
 
-            // 3. 渲染畫面
+            // 3. 渲染畫面（所有動態文字與屬性皆經 XSS 跳脫）
             if (boards.length > 0) {
                 container.innerHTML = boards.map(b => `
                     <label class="flex items-center gap-3 p-3 border-2 border-gray-100 rounded-xl hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition-all shadow-sm group bg-white">
                         <div class="flex-shrink-0 pl-1">
-                            <!-- ✨ 將原生網址埋入單選按鈕中 -->
-                            <input type="radio" name="board_selection" value="${b.code}" data-url="${b.url || ''}" class="w-5 h-5 text-blue-600 focus:ring-blue-500 border-gray-300 cursor-pointer">
+                            <input type="radio" name="board_selection" value="${window.escapeHtml(b.code)}" data-url="${window.escapeHtml(window.safeHttpUrl(b.url))}" class="w-5 h-5 text-blue-600 focus:ring-blue-500 border-gray-300 cursor-pointer">
                         </div>
                         <div class="flex-grow overflow-hidden">
-                            <h4 class="font-bold text-gray-800 text-[14px] group-hover:text-blue-700 transition-colors flex items-center flex-wrap gap-1 leading-snug">${b.name} ${b.status}</h4>
+                            <h4 class="font-bold text-gray-800 text-[14px] group-hover:text-blue-700 transition-colors flex items-center flex-wrap gap-1 leading-snug">${window.escapeHtml(b.name)} ${b.status}</h4>
                             <div class="mt-1.5 flex items-center text-[10px] text-gray-500 font-mono gap-2">
-                                <span class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200 shadow-inner">#${b.code}</span>
-                                <span class="text-gray-400 opacity-80">${b.source}</span>
+                                <span class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200 shadow-inner">#${window.escapeHtml(b.code)}</span>
+                                <span class="text-gray-400 opacity-80">${window.escapeHtml(b.source)}</span>
                             </div>
                         </div>
                     </label>
@@ -733,8 +985,9 @@
                         if (idx !== -1) { 
                             events[idx].boardType = boardType; 
                             events[idx].boardCode = boardCode; 
-                            // ✨ 將正確的原生網址存入資料庫
-                            events[idx].boardUrl = boardUrl || document.getElementById(`display-url-${cardId}`).value;
+                            // ✨ 若已清空看板類型與代碼，同步將網址歸零
+                            const displayUrl = document.getElementById(`display-url-${cardId}`)?.value || '';
+                            events[idx].boardUrl = (!boardType && !boardCode) ? '' : (boardUrl || window.safeHttpUrl(displayUrl));
                             await updateDoc(docRef, { events: events }); 
                             
                             const lockBtn = document.getElementById(`admin-lock-btn-${cardId}`);
@@ -784,45 +1037,108 @@
             }
         };
 
-        // ✨ 新增：動態生成專屬 QR Code
+        // 使用本機 qrcodejs 即時產生專屬 QR Code（不依賴外部圖片 API）
         window.showQRCode = function(shortId, encodedEventName) {
             const eventName = decodeURIComponent(encodedEventName);
-            const baseOrigin = 'https://farmcmd.github.io/ESGT/events.html'; 
-            const url = new URL(baseOrigin); 
-            url.searchParams.set('id', shortId); 
-            const finalUrl = url.toString(); 
+            const baseOrigin = 'https://farmcmd.github.io/ESGT/events.html';
+            const url = new URL(baseOrigin);
+            url.searchParams.set('id', shortId);
+            const finalUrl = url.toString();
 
-            // 設定活動標題
             const qrNameEl = document.getElementById('qr-event-name');
             if (qrNameEl) qrNameEl.textContent = eventName;
-            
-            // 呼叫開源 API 產生 QR Code 圖檔
-            const qrImgEl = document.getElementById('qr-code-img');
-            if (qrImgEl) {
-                qrImgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(finalUrl)}&margin=10`;
+
+            const qrContainer = document.getElementById('qr-code-container');
+            if (qrContainer) {
+                qrContainer.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(qrContainer, {
+                        text: finalUrl,
+                        width: 180,
+                        height: 180,
+                        colorDark: '#2C3E28',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } else {
+                    qrContainer.innerHTML = '<div class="text-xs text-gray-500 font-bold py-10 px-3">QR 模組暫時無法載入<br>請直接複製下方網址分享</div>';
+                }
             }
-            
-            // ✨ 填入網址到輸入框
+
             const qrUrlDisplay = document.getElementById('qr-url-display');
             if (qrUrlDisplay) qrUrlDisplay.value = finalUrl;
-            
+
             window.openModal('qrcode-modal');
         };
 
-        // ✨ 新增：複製 QR Code 視窗內的網址
+        // 複製 QR Code 視窗內的網址
         window.copyQRUrl = function() {
             const qrUrlDisplay = document.getElementById('qr-url-display');
             if (!qrUrlDisplay || !qrUrlDisplay.value) return;
-            qrUrlDisplay.select();
-            try {
-                document.execCommand('copy');
-                window.showToast('📋 專屬網址已複製！');
-            } catch (err) {
-                window.showToast('🚨 複製失敗，請手動框選複製');
-            }
+            window.copyTextToClipboard(
+                qrUrlDisplay.value,
+                '📋 專屬網址已複製！',
+                '🚨 複製失敗，請手動框選複製'
+            );
         };
 
-        // ✨ 核心升級 1：實作按需載入 (Lazy Loading) 的查詢名單引擎
+        // 共用：渲染報名名單頭像列表（含 XSS 跳脫）
+        function renderRegistrationsListHtml(rawRegs) {
+            const sorted = [...rawRegs].sort((a, b) => {
+                const timeA = a.timestamp ? (typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : (a.timestamp.seconds * 1000)) : Date.now();
+                const timeB = b.timestamp ? (typeof b.timestamp.toMillis === 'function' ? b.timestamp.toMillis() : (b.timestamp.seconds * 1000)) : Date.now();
+                return timeB - timeA;
+            });
+
+            const uniqueRegsMap = new Map();
+            sorted.forEach(r => {
+                const uniqueKey = r.socialId || r.userId;
+                if (uniqueKey && !uniqueRegsMap.has(uniqueKey)) { uniqueRegsMap.set(uniqueKey, r); }
+                else if (!uniqueKey) { uniqueRegsMap.set(Math.random().toString(), r); }
+            });
+            const uniqueRegs = Array.from(uniqueRegsMap.values());
+
+            if (uniqueRegs.length === 0) {
+                return '<div class="w-full py-4 text-center text-gray-400 font-bold text-xs"><i class="fas fa-user-slash mr-2"></i>目前尚未有人報名</div>';
+            }
+
+            return uniqueRegs.map(r => {
+                const borderColor = r.platform === 'LINE' ? 'border-[#06C755]' : (r.platform === 'Facebook' ? 'border-[#1877F2]' : 'border-gray-300');
+                let displayId = '無代碼';
+                if (r.userId && r.userId !== 'anonymous' && r.userId !== 'anonymous_visitor') { displayId = String(r.userId); }
+                else if (r.socialId) { displayId = String(r.socialId).substring(0, 5) + '***'; }
+
+                let timeStr = '剛剛';
+                if (r.timestamp) {
+                    try {
+                        const ms = typeof r.timestamp.toMillis === 'function' ? r.timestamp.toMillis() : (r.timestamp.seconds * 1000);
+                        const dateObj = new Date(ms);
+                        if (!isNaN(dateObj)) {
+                            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+                            const d = String(dateObj.getDate()).padStart(2, '0');
+                            const h = String(dateObj.getHours()).padStart(2, '0');
+                            const min = String(dateObj.getMinutes()).padStart(2, '0');
+                            timeStr = `${m}/${d} ${h}:${min}`;
+                        }
+                    } catch (e) {}
+                }
+
+                let customTag = '', nameStyle = 'text-gray-800', avatarStyle = '';
+                if (r.status && String(r.status).trim() !== '') {
+                    const st = String(r.status).trim();
+                    let bgC = 'bg-blue-50', textC = 'text-blue-600', borderC = 'border-blue-100', dotC = 'bg-blue-500';
+                    if (st.includes('取消') || st.includes('放棄')) { bgC = 'bg-red-50'; textC = 'text-red-600'; borderC = 'border-red-100'; dotC = 'bg-red-500'; nameStyle = 'text-gray-500'; avatarStyle = 'opacity-80'; }
+                    else if (st.includes('繳費') || st.includes('確認') || st.includes('完成') || st.includes('成功')) { bgC = 'bg-green-50'; textC = 'text-green-700'; borderC = 'border-green-200'; dotC = 'bg-green-500'; }
+                    else if (st.includes('候補') || st.includes('等待')) { bgC = 'bg-amber-50'; textC = 'text-amber-700'; borderC = 'border-amber-200'; dotC = 'bg-amber-500'; }
+                    customTag = `<span class="flex items-center text-[10px] ${bgC} ${textC} font-bold px-1.5 py-0.5 rounded border ${borderC} shadow-sm whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ${dotC} mr-1 animate-pulse"></span>${window.escapeHtml(st)}</span>`;
+                }
+
+                const avatarUrl = window.safeHttpUrl(r.socialPicture) || 'https://via.placeholder.com/150';
+                return `<div class="flex items-center shrink-0 bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm gap-3 hover:border-yellow-300 transition-all duration-300 group"><img src="${window.escapeHtml(avatarUrl)}" alt="${window.escapeHtml(r.socialName || '匿名')}" class="w-10 h-10 rounded-full border-2 ${borderColor} shadow-sm object-cover flex-shrink-0 ${avatarStyle}"><div class="flex flex-col items-start min-w-[120px]"><div class="flex items-center gap-2 mb-1"><span class="text-[13px] ${nameStyle} font-bold tracking-wide">${window.escapeHtml(r.socialName || '匿名')}</span><span class="bg-yellow-100 text-yellow-800 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm border border-yellow-200 whitespace-nowrap">${timeStr}</span></div><div class="flex items-center gap-1.5"><span class="text-[10px] text-gray-500 font-mono tracking-tighter bg-gray-50 border border-gray-200 px-1.5 py-px rounded w-fit shadow-sm">${window.escapeHtml(displayId)}</span>${customTag}</div></div></div>`;
+            }).join('');
+        }
+
+        // 按需載入 (Lazy Loading) 的查詢名單引擎
         window.fetchRegistrations = async function(encodedEventName, shortId) {
             const eventName = decodeURIComponent(encodedEventName);
             const btn = document.getElementById(`query-btn-${shortId}`);
@@ -834,126 +1150,122 @@
                     const q = query(collection(db, 'event_registrations'), where('eventName', '==', eventName));
                     const snap = await getDocs(q);
                     let rawRegs = [];
-                    snap.forEach(doc => rawRegs.push(doc.data()));
+                    snap.forEach(docSnap => rawRegs.push(docSnap.data()));
                     window.globalEventRegistrations[eventName] = rawRegs;
                 }
 
-                let rawRegs = window.globalEventRegistrations[eventName] || [];
-                
-                // 排序與去重邏輯
-                rawRegs.sort((a, b) => {
-                    const timeA = a.timestamp ? (typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : (a.timestamp.seconds * 1000)) : Date.now();
-                    const timeB = b.timestamp ? (typeof b.timestamp.toMillis === 'function' ? b.timestamp.toMillis() : (b.timestamp.seconds * 1000)) : Date.now();
-                    return timeB - timeA; 
-                });
-                
-                let uniqueRegsMap = new Map();
-                rawRegs.forEach(r => {
-                    const uniqueKey = r.socialId || r.userId;
-                    if (uniqueKey && !uniqueRegsMap.has(uniqueKey)) { uniqueRegsMap.set(uniqueKey, r); } 
-                    else if (!uniqueKey) { uniqueRegsMap.set(Math.random().toString(), r); }
-                });
-                const uniqueRegs = Array.from(uniqueRegsMap.values());
-                
-                let avatarsHtml = '';
-                if (uniqueRegs.length > 0) {
-                    avatarsHtml = uniqueRegs.map(r => {
-                        const borderColor = r.platform === 'LINE' ? 'border-[#06C755]' : (r.platform === 'Facebook' ? 'border-[#1877F2]' : 'border-gray-300');
-                        let displayId = '無代碼';
-                        if (r.userId && r.userId !== 'anonymous' && r.userId !== 'anonymous_visitor') { displayId = r.userId; }
-                        else if (r.socialId) { displayId = r.socialId.substring(0, 5) + '***'; }
-
-                        let timeStr = '剛剛';
-                        if (r.timestamp) {
-                            try {
-                                const ms = typeof r.timestamp.toMillis === 'function' ? r.timestamp.toMillis() : (r.timestamp.seconds * 1000);
-                                const dateObj = new Date(ms);
-                                if (!isNaN(dateObj)) {
-                                    const m = String(dateObj.getMonth() + 1).padStart(2, '0'), d = String(dateObj.getDate()).padStart(2, '0'), h = String(dateObj.getHours()).padStart(2, '0'), min = String(dateObj.getMinutes()).padStart(2, '0');
-                                    timeStr = `${m}/${d} ${h}:${min}`;
-                                }
-                            } catch(e) {}
-                        }
-
-                        let customTag = '', nameStyle = 'text-gray-800', avatarStyle = '';
-                        if (r.status && r.status.trim() !== '') {
-                            const st = r.status.trim();
-                            let bgC = 'bg-blue-50', textC = 'text-blue-600', borderC = 'border-blue-100', dotC = 'bg-blue-500';
-                            if (st.includes('取消') || st.includes('放棄')) { bgC = 'bg-red-50'; textC = 'text-red-600'; borderC = 'border-red-100'; dotC = 'bg-red-500'; nameStyle = 'text-gray-500'; avatarStyle = 'opacity-80'; }
-                            else if (st.includes('繳費') || st.includes('確認') || st.includes('完成') || st.includes('成功')) { bgC = 'bg-green-50'; textC = 'text-green-700'; borderC = 'border-green-200'; dotC = 'bg-green-500'; }
-                            else if (st.includes('候補') || st.includes('等待')) { bgC = 'bg-amber-50'; textC = 'text-amber-700'; borderC = 'border-amber-200'; dotC = 'bg-amber-500'; }
-                            customTag = `<span class="flex items-center text-[10px] ${bgC} ${textC} font-bold px-1.5 py-0.5 rounded border ${borderC} shadow-sm whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ${dotC} mr-1 animate-pulse"></span>${st}</span>`;
-                        }
-
-                        return `<div class="flex items-center shrink-0 bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm gap-3 hover:border-yellow-300 transition-all duration-300 group"><img src="${r.socialPicture || 'https://via.placeholder.com/150'}" class="w-10 h-10 rounded-full border-2 ${borderColor} shadow-sm object-cover flex-shrink-0 ${avatarStyle}"><div class="flex flex-col items-start min-w-[120px]"><div class="flex items-center gap-2 mb-1"><span class="text-[13px] ${nameStyle} font-bold tracking-wide">${r.socialName || '匿名'}</span><span class="bg-yellow-100 text-yellow-800 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm border border-yellow-200 whitespace-nowrap">${timeStr}</span></div><div class="flex items-center gap-1.5"><span class="text-[10px] text-gray-500 font-mono tracking-tighter bg-gray-50 border border-gray-200 px-1.5 py-px rounded w-fit shadow-sm">${displayId}</span>${customTag}</div></div></div>`;
-                    }).join('');
-                } else {
-                    avatarsHtml = '<div class="w-full py-4 text-center text-gray-400 font-bold text-xs"><i class="fas fa-user-slash mr-2"></i>目前尚未有人報名</div>';
-                }
-
-                // 更新畫面的 DOM 元素
+                const avatarsHtml = renderRegistrationsListHtml(window.globalEventRegistrations[eventName] || []);
                 const avatarsBox = document.getElementById(`reg-avatars-box-${shortId}`);
                 if (avatarsBox) avatarsBox.innerHTML = `<div class="flex gap-2.5 overflow-x-auto custom-scrollbar pb-3 pt-2 pr-2 animate-fade-in-down border-t border-yellow-100 mt-2">${avatarsHtml}</div>`;
 
-                // 隱藏查詢按鈕
                 if (btn) btn.classList.add('hidden');
-
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-search mr-1.5"></i>重試查詢'; }
-                window.showToast('🚨 查詢失敗: ' + e.message);
+                window.showToast('🚨 查詢失敗: ' + (e.message || e));
             }
         };
 
         window.renderEventsListUI = function() {
             const container = document.getElementById('event-schedule-container');
-            if (!window.currentEventsList.length) return;
+            const summaryEl = document.getElementById('events-summary-text');
+            if (!container) return;
+
+            if (!window.currentEventsList.length) {
+                ['all', 'active', 'expired'].forEach(k => {
+                    const b = document.getElementById(`badge-${k}`);
+                    if (b) b.textContent = '0';
+                });
+                if (summaryEl) summaryEl.textContent = '目前尚無活動紀錄';
+                container.innerHTML = `
+                    <div class="py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
+                        <i class="fas fa-calendar-times text-3xl text-gray-300 mb-3"></i>
+                        <span class="font-bold tracking-widest">目前尚無開放中的活動</span>
+                    </div>
+                `;
+                return;
+            }
             const today = new Date(); today.setHours(0,0,0,0);
             
-            // ✨ 演算法升級：計算時間戳並執行排序
+            // 計算時間戳、過期狀態與穩定識別碼後排序
             const processedEvents = [...window.currentEventsList].map(ev => { 
                 let isExpired = false; 
                 let parsedDate = 0;
+                const evDate = window.parseEventDateObj(ev.date);
+                if (evDate) {
+                    parsedDate = evDate.getTime();
+                    if (evDate < today) isExpired = true;
+                }
                 
-                if(ev.date) { 
-                    const dateMatch = ev.date.match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
-                    if (dateMatch) {
-                        const evDate = new Date(dateMatch[0].replace(/[\-\.]/g, '/')); 
-                        parsedDate = evDate.getTime();
-                        if(!isNaN(evDate) && evDate < today) isExpired = true; 
-                    } else {
-                        const fallbackDate = new Date(ev.date.replace(/[\-\.]/g, '/')); 
-                        parsedDate = fallbackDate.getTime();
-                        if(!isNaN(fallbackDate) && fallbackDate < today) isExpired = true; 
-                    }
-                } 
-                
-                if(ev.deadline) {
-                    const dlMatch = ev.deadline.match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
-                    if (dlMatch) {
-                        const dlDate = new Date(dlMatch[0].replace(/[\-\.]/g, '/'));
-                        dlDate.setDate(dlDate.getDate() + 1); 
-                        if (!isNaN(dlDate) && today >= dlDate) isExpired = true; 
-                    }
+                const dlDate = window.parseEventDateObj(ev.deadline);
+                if (dlDate) {
+                    dlDate.setDate(dlDate.getDate() + 1);
+                    if (today >= dlDate) isExpired = true;
                 }
 
                 return { ...ev, isExpired, parsedDate }; 
             }).sort((a,b) => {
-                // 1. 過期的沉到底部
                 if (a.isExpired !== b.isExpired) return a.isExpired ? 1 : -1;
-                // 2. 針對未過期的，由近到遠排序 (日期小的在上面)
                 if (!a.isExpired) return a.parsedDate - b.parsedDate;
-                // 3. 針對已過期的，由近到遠排序 (剛過期的在上面)
                 return b.parsedDate - a.parsedDate;
+            }).map((ev, index) => {
+                const dateMatch = (ev.date || '').match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
+                const dateStr = dateMatch ? dateMatch[0].replace(/[\/\-\.]/g, '') : '00000000';
+                return {
+                    ...ev,
+                    _shortId: window.getEventStableId(ev),
+                    _legacyId: `${dateStr}-${index + 1}`
+                };
             });
 
-            container.innerHTML = processedEvents.map((ev, index) => {
+            // 若深層連結 ?id=... 指向某場已結束活動，先自動展開已結束區再執行定位
+            let deepLinkParam = '';
+            if (!window.hasHandledDeepLink) {
+                const urlParams = new URLSearchParams(window.location.search);
+                deepLinkParam = (urlParams.get('id') || '').trim();
+                if (deepLinkParam) {
+                    const matched = processedEvents.find(ev => ev._shortId === deepLinkParam || ev._legacyId === deepLinkParam);
+                    if (matched && matched.isExpired) {
+                        window.isExpiredExpanded = true;
+                        if (window.eventFilterMode === 'active') window.eventFilterMode = 'all';
+                    }
+                }
+            }
+
+            // 更新頁籤數量徽章
+            const allActiveCount = processedEvents.filter(e => !e.isExpired).length;
+            const allExpiredCount = processedEvents.filter(e => e.isExpired).length;
+            const bAll = document.getElementById('badge-all');
+            const bAct = document.getElementById('badge-active');
+            const bExp = document.getElementById('badge-expired');
+            if (bAll) bAll.textContent = String(processedEvents.length);
+            if (bAct) bAct.textContent = String(allActiveCount);
+            if (bExp) bExp.textContent = String(allExpiredCount);
+
+            // 套用關鍵字搜尋
+            const kw = (window.eventSearchQuery || '').toLowerCase();
+            const searchFiltered = kw
+                ? processedEvents.filter(ev => [ev.name, ev.exec, ev.executor, ev.location, ev.remark, ev.regMethod, ev.flow, ev.date].join(' ').toLowerCase().includes(kw))
+                : processedEvents;
+
+            const activeEvents = searchFiltered.filter(e => !e.isExpired);
+            const expiredEvents = searchFiltered.filter(e => e.isExpired);
+
+            // 更新摘要文字
+            if (summaryEl) {
+                if (kw) {
+                    summaryEl.textContent = `搜尋「${window.eventSearchQuery}」共找到 ${searchFiltered.length} 場活動（進行中 ${activeEvents.length}・已結束 ${expiredEvents.length}）`;
+                } else {
+                    summaryEl.textContent = `共 ${processedEvents.length} 場活動｜開放報名／進行中 ${allActiveCount} 場・已結束 ${allExpiredCount} 場`;
+                }
+            }
+
+            // 單張活動卡片渲染器
+            const renderEventCard = (ev) => {
                 const isExpired = ev.isExpired;
-                const safeEventName = encodeURIComponent(ev.name).replace(/'/g, "%27");
-                const dateStr = (ev.date || '00000000').replace(/[\/\-\.]/g, '');
-                const shortId = `${dateStr}-${index + 1}`;
-                const regs = window.globalEventRegistrations[ev.name] || [];
+                const safeEventName = encodeAttrParam(ev.name);
+                const shortId = ev._shortId;
+                const legacyId = ev._legacyId;
                 
-                // ✨ 體驗升級：計算倒數天數
                 let daysRemainingText = '';
                 if (!isExpired && ev.parsedDate > 0) {
                     const timeDiff = ev.parsedDate - today.getTime();
@@ -961,211 +1273,126 @@
                     if (daysDiff === 0) {
                         daysRemainingText = '<span class="text-red-500 font-black ml-1.5 tracking-wider">(今天辦理)</span>';
                     } else if (daysDiff > 0) {
-                        daysRemainingText = `<span class="text-emerald-600 font-black ml-1.5 tracking-wider">(倒數 ${daysDiff} 天)</span>`;
+                        daysRemainingText = `<span class="text-emerald-700 font-black ml-1.5 tracking-wider">(倒數 ${daysDiff} 天)</span>`;
                     }
                 }
 
                 let calendarUrl = '#';
-                if(ev.date && !isExpired) {
+                if (!isExpired && ev.parsedDate > 0) {
                     try {
-                        const evDate = new Date(ev.date.replace(/[\-\.]/g, '/'));
-                        if(!isNaN(evDate)) {
-                            const y1 = evDate.getFullYear(), m1 = String(evDate.getMonth()+1).padStart(2,'0'), d1 = String(evDate.getDate()).padStart(2,'0');
-                            const nextDate = new Date(evDate); nextDate.setDate(nextDate.getDate() + 1);
-                            const y2 = nextDate.getFullYear(), m2 = String(nextDate.getMonth()+1).padStart(2,'0'), d2 = String(nextDate.getDate()).padStart(2,'0');
-                            const dates = `${y1}${m1}${d1}/${y2}${m2}${d2}`;
-                            const title = encodeURIComponent(`探探里山活動: ${ev.name}`);
-                            const details = encodeURIComponent(`執行單位: ${ev.executor || '里山團隊'}\n報名方式: ${ev.regMethod || '請洽主辦單位'}\n\n👉 更多詳情請至 探探里山-永續旅遊 查看。`);
-                            const location = encodeURIComponent(ev.location || '水里里山基地');
-                            calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
-                        }
+                        const evDate = new Date(ev.parsedDate);
+                        const y1 = evDate.getFullYear(), m1 = String(evDate.getMonth()+1).padStart(2,'0'), d1 = String(evDate.getDate()).padStart(2,'0');
+                        const nextDate = new Date(evDate); nextDate.setDate(nextDate.getDate() + 1);
+                        const y2 = nextDate.getFullYear(), m2 = String(nextDate.getMonth()+1).padStart(2,'0'), d2 = String(nextDate.getDate()).padStart(2,'0');
+                        const dates = `${y1}${m1}${d1}/${y2}${m2}${d2}`;
+                        const title = encodeURIComponent(`探探里山活動: ${ev.name}`);
+                        const details = encodeURIComponent(`執行單位: ${ev.exec || ev.executor || '里山團隊'}\n報名方式: ${ev.regMethod || '請洽主辦單位'}\n\n👉 更多詳情請至 探探里山-永續旅遊 查看。`);
+                        const location = encodeURIComponent(ev.location || '水里里山基地');
+                        calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
                     } catch(e) {}
                 }
                 const safeCalendarUrl = calendarUrl !== '#' ? calendarUrl.replace(/'/g, "%27") : '#';
 
-                let rawRegs = window.globalEventRegistrations[ev.name] || [];
-                rawRegs.sort((a, b) => {
-                    const timeA = a.timestamp ? (typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : (a.timestamp.seconds * 1000)) : Date.now();
-                    const timeB = b.timestamp ? (typeof b.timestamp.toMillis === 'function' ? b.timestamp.toMillis() : (b.timestamp.seconds * 1000)) : Date.now();
-                    return timeB - timeA; 
-                });
-                
-                let uniqueRegsMap = new Map();
-                rawRegs.forEach(r => {
-                    const uniqueKey = r.socialId || r.userId;
-                    if (uniqueKey && !uniqueRegsMap.has(uniqueKey)) { uniqueRegsMap.set(uniqueKey, r); } 
-                    else if (!uniqueKey) { uniqueRegsMap.set(Math.random().toString(), r); }
-                });
-                const uniqueRegs = Array.from(uniqueRegsMap.values());
-                
-                let avatarsHtml = '';
-                if (uniqueRegs.length > 0) {
-                    avatarsHtml = uniqueRegs.map(r => {
-                        const borderColor = r.platform === 'LINE' ? 'border-[#06C755]' : (r.platform === 'Facebook' ? 'border-[#1877F2]' : 'border-gray-300');
-                        let displayId = '無代碼';
-                        if (r.userId && r.userId !== 'anonymous' && r.userId !== 'anonymous_visitor') { displayId = r.userId; }
-                        else if (r.socialId) { displayId = r.socialId.substring(0, 5) + '***'; }
-
-                        let timeStr = '剛剛';
-                        if (r.timestamp) {
-                            try {
-                                const ms = typeof r.timestamp.toMillis === 'function' ? r.timestamp.toMillis() : (r.timestamp.seconds * 1000);
-                                const dateObj = new Date(ms);
-                                if (!isNaN(dateObj)) {
-                                    const m = String(dateObj.getMonth() + 1).padStart(2, '0'), d = String(dateObj.getDate()).padStart(2, '0'), h = String(dateObj.getHours()).padStart(2, '0'), min = String(dateObj.getMinutes()).padStart(2, '0');
-                                    timeStr = `${m}/${d} ${h}:${min}`;
-                                }
-                            } catch(e) {}
-                        }
-
-                        let customTag = '', nameStyle = 'text-gray-800', avatarStyle = '';
-                        if (r.status && r.status.trim() !== '') {
-                            const st = r.status.trim();
-                            let bgC = 'bg-blue-50', textC = 'text-blue-600', borderC = 'border-blue-100', dotC = 'bg-blue-500';
-                            if (st.includes('取消') || st.includes('放棄')) { bgC = 'bg-red-50'; textC = 'text-red-600'; borderC = 'border-red-100'; dotC = 'bg-red-500'; nameStyle = 'text-gray-500'; avatarStyle = 'opacity-80'; }
-                            else if (st.includes('繳費') || st.includes('確認') || st.includes('完成') || st.includes('成功')) { bgC = 'bg-green-50'; textC = 'text-green-700'; borderC = 'border-green-200'; dotC = 'bg-green-500'; }
-                            else if (st.includes('候補') || st.includes('等待')) { bgC = 'bg-amber-50'; textC = 'text-amber-700'; borderC = 'border-amber-200'; dotC = 'bg-amber-500'; }
-                            customTag = `<span class="flex items-center text-[10px] ${bgC} ${textC} font-bold px-1.5 py-0.5 rounded border ${borderC} shadow-sm whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ${dotC} mr-1 animate-pulse"></span>${st}</span>`;
-                        }
-
-                        return `<div class="flex items-center shrink-0 bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm gap-3 hover:border-yellow-300 transition-all duration-300 group"><img src="${r.socialPicture || 'https://via.placeholder.com/150'}" class="w-10 h-10 rounded-full border-2 ${borderColor} shadow-sm object-cover flex-shrink-0 ${avatarStyle}"><div class="flex flex-col items-start min-w-[120px]"><div class="flex items-center gap-2 mb-1"><span class="text-[13px] ${nameStyle} font-bold tracking-wide">${r.socialName || '匿名'}</span><span class="bg-yellow-100 text-yellow-800 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm border border-yellow-200 whitespace-nowrap">${timeStr}</span></div><div class="flex items-center gap-1.5"><span class="text-[10px] text-gray-500 font-mono tracking-tighter bg-gray-50 border border-gray-200 px-1.5 py-px rounded w-fit shadow-sm">${displayId}</span>${customTag}</div></div></div>`;
-                    }).join('');
-                } else {
-                    avatarsHtml = '<div class="w-full py-4 text-center text-gray-400 font-bold text-xs"><i class="fas fa-user-slash mr-2"></i>目前尚未有人報名</div>';
-                }
-
-                let countDisplay = window.isRegSnapshotLoaded ? `<span class="text-yellow-600 mx-1 text-lg font-black">${uniqueRegs.length}</span>` : '<i class="fas fa-spinner fa-spin text-yellow-500 mx-1 text-sm"></i>';
-                const countHtml = `<p class="text-[14px] font-bold text-gray-700 flex items-center m-0 tracking-wide"><i class="fas fa-users text-yellow-500 mr-2 text-lg"></i>目前報名：${countDisplay} 人</p>`;
-
-                let avatarsSection = `<div class="flex gap-2.5 overflow-x-auto custom-scrollbar pb-3 pt-2 pr-2 animate-fade-in-down border-t border-yellow-100 mt-2">${window.isRegSnapshotLoaded ? avatarsHtml : '<div class="flex justify-center items-center py-5 text-yellow-600 text-sm font-bold border-t border-yellow-200 mt-2 animate-pulse"><i class="fas fa-circle-notch fa-spin mr-2 text-lg"></i>連線至資料庫抓取中...</div>'}</div>`;
-                
-                // ✨ 核心修復：解除手機版 Flex 排版擠壓，改用自然換行 (break-words) 與保留斷行 (whitespace-pre-line)
                 const remarkHtml = (ev.remark && ev.remark.trim() !== '') 
-                    ? `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-blue-700 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-info-circle mr-1.5 opacity-80 text-blue-500"></i><strong class="mr-1">活動備註:</strong><span class="font-bold">${ev.remark}</span></div>` 
+                    ? `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-blue-700 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-info-circle mr-1.5 opacity-80 text-blue-500"></i><strong class="mr-1">活動備註:</strong><span class="font-bold">${window.escapeHtml(ev.remark)}</span></div>` 
                     : '';
 
                 let regMethodExtraHtml = '';
                 if (ev.regMethod && ev.regMethod.trim() !== '') {
-                    // ✨ 升級：智慧正則表達式，自動偵測文字中的網址並轉換為可點擊連結，完整保留管理員輸入的原始文字
-                    const urlRegex = /(https?:\/\/[^\s]+)|(www\.[^\s]+)/g;
-                    if (urlRegex.test(ev.regMethod)) {
-                        let linkedText = ev.regMethod.replace(urlRegex, function(url) {
-                            let href = url.startsWith('www.') ? 'https://' + url : url;
-                            return `<a href="${href}" target="_blank" class="text-blue-600 font-bold hover:text-blue-800 underline break-all bg-blue-50 px-1.5 py-0.5 rounded shadow-sm inline-block mx-0.5">${url}</a>`;
-                        });
-                        regMethodExtraHtml = `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-external-link-alt mr-1.5 opacity-80 text-gray-500"></i><strong class="mr-1">外部連結:</strong><span class="font-bold">${linkedText}</span></div>`;
+                    const hasUrl = /(https?:\/\/[^\s]+)|(www\.[^\s]+)/.test(ev.regMethod);
+                    if (hasUrl) {
+                        regMethodExtraHtml = `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-external-link-alt mr-1.5 opacity-80 text-gray-500"></i><strong class="mr-1">外部連結:</strong><span class="font-bold">${window.linkifyEscapedText(ev.regMethod)}</span></div>`;
                     } else {
-                        regMethodExtraHtml = `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-bullhorn mr-1.5 opacity-80 text-gray-500"></i><strong class="mr-1">活動說明:</strong><span class="font-bold">${ev.regMethod}</span></div>`;
+                        regMethodExtraHtml = `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-bullhorn mr-1.5 opacity-80 text-gray-500"></i><strong class="mr-1">活動說明:</strong><span class="font-bold">${window.escapeHtml(ev.regMethod)}</span></div>`;
                     }
                 }
 
-                // ✨ 新增：動態渲染辦理時間 (如果有值才顯示)
-                const timeHtml = ev.time ? `<p><i class="far fa-clock mr-2 text-blue-400"></i> <strong>辦理時間:</strong> ${ev.time}</p>` : '';
-                
-                // ✨ 新增：動態渲染活動流程 (如果有值才顯示)
-                const flowHtml = ev.flow ? `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-list-ol mr-1.5 opacity-80 text-emerald-500"></i><strong class="mr-1 text-emerald-600">活動流程:</strong><div class="mt-1 pl-5 border-l-2 border-emerald-200 text-[13px] font-medium text-gray-500">${ev.flow}</div></div>` : '';
+                const timeHtml = ev.time ? `<p><i class="far fa-clock mr-2 text-blue-400"></i> <strong>辦理時間:</strong> ${window.escapeHtml(ev.time)}</p>` : '';
+                const flowHtml = ev.flow ? `<div class="mt-2.5 pt-2.5 border-t border-gray-100 text-gray-600 leading-relaxed break-words whitespace-pre-line"><i class="fas fa-list-ol mr-1.5 opacity-80 text-emerald-500"></i><strong class="mr-1 text-emerald-600">活動流程:</strong><div class="mt-1 pl-5 border-l-2 border-emerald-200 text-[13px] font-medium text-gray-500">${window.escapeHtml(ev.flow)}</div></div>` : '';
 
-                // ✨ 統一資訊區塊模板：將基本資訊與新欄位優雅整合
-                // 🐛 BUG 修復：加入對 ev.exec 的支援，相容網頁版後台存入的變數名稱
                 const infoBlockHtml = `
-                <div class="space-y-2 text-[14px] text-gray-600 mb-6 border-l-4 border-yellow-400 pl-4 py-1">
-                    <p><i class="fas fa-sitemap mr-2 opacity-60"></i> <strong>執行單位:</strong> ${ev.exec || ev.executor || '里山團隊'}</p>
+                <div class="space-y-2 text-[14px] text-gray-600 mb-6 border-l-4 ${isExpired ? 'border-gray-300' : 'border-emerald-400'} pl-4 py-1 flex-grow">
+                    <p><i class="fas fa-sitemap mr-2 opacity-60"></i> <strong>執行單位:</strong> ${window.escapeHtml(ev.exec || ev.executor || '里山團隊')}</p>
                     ${timeHtml}
-                    <p><i class="fas fa-map-marker-alt mr-2 text-red-400"></i> <strong>活動地點:</strong> ${ev.location || '水里里山基地'}</p>
-                    <p><i class="fas fa-hourglass-half mr-2 text-orange-400"></i> <strong>截止日期:</strong> <span class="text-red-500 font-bold">${ev.deadline || '請見詳情'}</span></p>
+                    <p><i class="fas fa-map-marker-alt mr-2 text-red-400"></i> <strong>活動地點:</strong> ${window.escapeHtml(ev.location || '水里里山基地')}</p>
+                    <p><i class="fas fa-hourglass-half mr-2 text-orange-400"></i> <strong>截止日期:</strong> <span class="${isExpired ? 'text-gray-500' : 'text-red-500'} font-bold">${window.escapeHtml(ev.deadline || '請見詳情')}</span></p>
                     ${flowHtml}
                     ${remarkHtml}
                     ${regMethodExtraHtml}
                 </div>
                 `;
 
-                // ==========================
-                // 卡片本體渲染
-                // ==========================
                 if (isExpired) {
-                    let savedBoardType = ev.boardType || '';
-                    let savedBoardCode = ev.boardCode || '';
-                    let savedBoardUrl = ev.boardUrl || '';
-                    
-                    // ✨ 優先讀取卡片本身存著的網址，沒有才啟動安全降級組合
-                    let initUrl = savedBoardUrl || ((savedBoardType === 'ent' || savedBoardType === 'gov') ? `https://farmcmd.github.io/ESGT/#ESG-board${savedBoardCode ? '-' + savedBoardCode : ''}` : '');
+                    const savedBoardType = ev.boardType || '';
+                    const savedBoardCode = ev.boardCode || '';
+                    const savedBoardUrl = window.safeHttpUrl(ev.boardUrl || '');
+                    const initUrl = savedBoardUrl || ((savedBoardType === 'ent' || savedBoardType === 'gov') ? `https://farmcmd.github.io/ESGT/#ESG-board${savedBoardCode ? '-' + savedBoardCode : ''}` : '');
 
-                    // ✨ 視覺升級：過期卡片改為灰色背景 (bg-gray-100) 與內陰影
-                    return `<div data-event-id="${shortId}" class="bg-gray-100 p-6 rounded-2xl border border-gray-300 shadow-inner relative opacity-90 mb-4 transition-all hover:opacity-100">
-                        <div class="absolute top-0 right-0 bg-gray-400 text-white text-[10px] font-bold px-3 py-1.5 rounded-bl-xl z-10 flex items-center shadow-sm">
+                    return `<article data-event-id="${shortId}" data-legacy-id="${legacyId}" class="bg-gray-100/90 p-6 rounded-2xl border border-gray-300 border-t-4 border-t-gray-400 shadow-inner relative opacity-90 transition-all hover:opacity-100 flex flex-col">
+                        <div class="absolute top-0 right-0 bg-gray-500 text-white text-[10px] font-bold px-3 py-1.5 rounded-bl-xl z-10 flex items-center shadow-sm">
                             <i class="fas fa-flag-checkered mr-1.5"></i>活動已結束
                         </div>
-                        <h4 class="text-lg sm:text-xl font-bold text-gray-500 mb-3 pr-20 leading-snug break-words">${ev.name}</h4>
-                        <div class="inline-flex items-center px-3 py-1 bg-white text-gray-500 rounded text-xs font-bold border border-gray-200 mb-4 shadow-sm">
-                            <i class="fas fa-clock mr-1.5"></i> 辦理日期: ${ev.date} <span class="ml-2 font-mono text-[10px] opacity-60">#${shortId}</span>
+                        <h4 class="text-lg sm:text-xl font-bold text-gray-600 mb-3 pr-20 leading-snug break-words">${window.escapeHtml(ev.name)}</h4>
+                        <div class="inline-flex items-center px-3 py-1 bg-white text-gray-500 rounded-lg text-xs font-bold border border-gray-200 mb-4 shadow-sm w-fit">
+                            <i class="fas fa-clock mr-1.5"></i> 辦理日期: ${window.escapeHtml(ev.date || '')} <span class="ml-2 font-mono text-[10px] opacity-60">#${shortId}</span>
                         </div>
                         
                         ${infoBlockHtml}
                         
-                        <div class="mt-4 pt-3 border-t border-dashed border-gray-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="mt-auto pt-3 border-t border-dashed border-gray-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <p class="text-[10px] md:text-[11px] text-gray-400 font-medium leading-tight"><i class="fas fa-mobile-screen mr-1.5 opacity-70"></i>建議將本頁面加到手機桌面，隨時查詢新活動</p>
-                            <!-- ✨ 過期卡片底部：加入 QR Code 掃描按鈕 -->
                             <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                                <button onclick="window.showQRCode('${shortId}', '${safeEventName}')" class="px-2.5 py-1.5 bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 rounded-lg text-[11px] font-bold shadow-sm transition-all flex items-center" title="顯示專屬 QR Code"><i class="fas fa-qrcode text-sm"></i></button>
-                                <button onclick="window.shareSpecificEvent('${shortId}', '${safeEventName}')" class="px-3 py-1.5 bg-gray-50 hover:bg-blue-50 hover:text-blue-600 text-gray-500 border border-gray-200 hover:border-blue-200 rounded-lg text-[11px] font-bold shadow-sm transition-all flex items-center"><i class="fas fa-share-alt mr-1.5"></i> 分享此活動</button>
+                                <button onclick="window.showQRCode('${shortId}', '${safeEventName}')" class="px-2.5 py-1.5 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 rounded-lg text-[11px] font-bold shadow-sm transition-all flex items-center" title="顯示專屬 QR Code"><i class="fas fa-qrcode text-sm"></i></button>
+                                <button onclick="window.shareSpecificEvent('${shortId}', '${safeEventName}')" class="px-3 py-1.5 bg-white hover:bg-blue-50 hover:text-blue-600 text-gray-500 border border-gray-200 hover:border-blue-200 rounded-lg text-[11px] font-bold shadow-sm transition-all flex items-center"><i class="fas fa-share-alt mr-1.5"></i> 分享此活動</button>
                             </div>
                         </div>
                         
                         <!-- 管理員成效區 (過期卡片專屬) -->
                         <div class="mt-4 p-3 bg-gray-50 rounded-xl border border-gray-200 flex flex-col gap-2">
-                             <div class="flex items-center gap-2">
+                             <div class="flex flex-wrap items-center gap-2">
                                 <button onclick="window.unlockAdminPanel('${shortId}')" id="admin-lock-btn-${shortId}" class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded-full shadow-sm text-sm shrink-0 hover:bg-gray-100 transition-colors" title="解鎖編輯看板"><i class="fas fa-lightbulb grayscale opacity-60"></i></button>
                                 <button id="btn-ent-${shortId}" data-active="${savedBoardType==='ent'}" disabled onclick="window.toggleBoard('${shortId}','ent')" class="flex items-center gap-1.5 text-[10px] font-black px-2.5 py-1.5 rounded-lg transition-all ${savedBoardType==='ent'?'bg-yellow-100 text-yellow-700 border-yellow-400 shadow-sm':'bg-white text-gray-400 border-gray-200'}">企業永續</button>
                                 <button id="btn-gov-${shortId}" data-active="${savedBoardType==='gov'}" disabled onclick="window.toggleBoard('${shortId}','gov')" class="flex items-center gap-1.5 text-[10px] font-black px-2.5 py-1.5 rounded-lg transition-all ${savedBoardType==='gov'?'bg-blue-100 text-blue-700 border-blue-400 shadow-sm':'bg-white text-gray-400 border-gray-200'}">永續政府</button>
                                 
-                                <button id="btn-import-${shortId}" data-code="${savedBoardCode}" disabled onclick="window.openBoardSelector('${shortId}')" class="w-auto px-3 py-1.5 text-[11px] font-bold border rounded-lg text-center transition-all focus:outline-none flex items-center justify-center ${savedBoardCode ? 'bg-orange-50 text-orange-700 border-orange-300 shadow-sm font-black tracking-wide cursor-not-allowed' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}">
-                                    ${savedBoardCode ? `<i class="fas fa-link mr-1"></i>#${savedBoardCode}` : '<i class="fas fa-search-plus mr-1"></i>導入卡片編號'}
+                                <button id="btn-import-${shortId}" data-code="${window.escapeHtml(savedBoardCode)}" data-url="${window.escapeHtml(savedBoardUrl)}" disabled onclick="window.openBoardSelector('${shortId}')" class="w-auto px-3 py-1.5 text-[11px] font-bold border rounded-lg text-center transition-all focus:outline-none flex items-center justify-center ${savedBoardCode ? 'bg-orange-50 text-orange-700 border-orange-300 shadow-sm font-black tracking-wide cursor-not-allowed' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}">
+                                    ${savedBoardCode ? `<i class="fas fa-link mr-1"></i>#${window.escapeHtml(savedBoardCode)}` : '<i class="fas fa-search-plus mr-1"></i>導入卡片編號'}
                                 </button>
                                 
                                 <button id="btn-save-${shortId}" onclick="window.saveAdminPanel('${shortId}', '${safeEventName}')" class="hidden w-8 h-8 shrink-0 bg-green-500 text-white rounded-full shadow-md flex items-center justify-center hover:bg-green-600 transition-colors animate-bounce"><i class="fas fa-check text-sm"></i></button>
                              </div>
                              <div class="flex bg-white border border-gray-300 rounded-lg overflow-hidden mt-1.5 shadow-sm">
-                                <input type="text" id="display-url-${shortId}" readonly class="w-full px-3 py-2 text-[10px] text-blue-600 font-mono truncate bg-transparent focus:outline-none" value="${initUrl}" placeholder="尚未建立儀表板">
+                                <input type="text" id="display-url-${shortId}" readonly class="w-full px-3 py-2 text-[10px] text-blue-600 font-mono truncate bg-transparent focus:outline-none" value="${window.escapeHtml(initUrl)}" placeholder="尚未建立儀表板">
                                 <button onclick="window.openDashboard('${shortId}')" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 transition-colors text-white text-[10px] font-black flex items-center whitespace-nowrap"><i class="fas fa-chart-line mr-1.5 text-blue-300"></i> 查看成效</button>
                              </div>
                         </div>
-                    </div>`;
+                    </article>`;
 
                 } else {
-                    
+                    const dlDate = window.parseEventDateObj(ev.deadline);
                     let isDeadlinePassed = false;
-                    if (ev.deadline) {
-                        const dlMatch = ev.deadline.match(/\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/);
-                        if (dlMatch) {
-                            const dlDate = new Date(dlMatch[0].replace(/[\-\.]/g, '/'));
-                            dlDate.setDate(dlDate.getDate() + 1); 
-                            if (!isNaN(dlDate) && today >= dlDate) isDeadlinePassed = true;
-                        }
+                    if (dlDate) {
+                        dlDate.setDate(dlDate.getDate() + 1);
+                        if (today >= dlDate) isDeadlinePassed = true;
                     }
                     const isRegOpen = (ev.isRegistrationOpen !== false) && !isDeadlinePassed;
                     
-                    let groupLinkUrl = ev.lineGroupLink || '';
+                    const groupLinkUrl = window.safeHttpUrl(ev.lineGroupLink || '');
+                    const encodedGroupLink = encodeAttrParam(groupLinkUrl);
                     
-                    // ✨ UI 升級：鎖頭按鈕精緻化
-                    let adminLockBtn = `<button onclick="window.setLineGroupLink('${shortId}', '${safeEventName}', '${encodeURIComponent(groupLinkUrl)}')" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-400 hover:text-gray-600 flex items-center justify-center transition shadow-sm border border-gray-200 shrink-0" title="管理員設定臨時群組連結"><i class="fas fa-lock text-[10px]"></i></button>`;
+                    const adminLockBtn = `<button onclick="window.setLineGroupLink('${shortId}', '${safeEventName}', '${encodedGroupLink}')" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-400 hover:text-gray-600 flex items-center justify-center transition shadow-sm border border-gray-200 shrink-0" title="管理員設定臨時群組連結"><i class="fas fa-lock text-[10px]"></i></button>`;
                     
-                    // ✨ UI 升級：群組按鈕精緻化 (縮小 Padding、字體加粗、強制不換行)
                     let joinBtn = '';
                     if (isDeadlinePassed) {
                         joinBtn = `<button disabled class="px-3 py-1.5 rounded-lg text-[11px] font-black shadow-sm flex items-center justify-center bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shrink-0 whitespace-nowrap"><i class="fas fa-ban mr-1.5"></i>群組已失效</button>`;
                     } else if (groupLinkUrl) {
-                        joinBtn = `<a href="${groupLinkUrl}" target="_blank" class="px-3 py-1.5 rounded-lg text-[11px] font-black shadow-sm flex items-center justify-center bg-[#06C755]/10 text-[#06C755] border border-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition-colors shrink-0 whitespace-nowrap"><i class="fab fa-line mr-1 text-sm"></i>加入臨時群組</a>`;
+                        joinBtn = `<a href="${window.escapeHtml(groupLinkUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-[11px] font-black shadow-sm flex items-center justify-center bg-[#06C755]/10 text-[#06C755] border border-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition-colors shrink-0 whitespace-nowrap"><i class="fab fa-line mr-1 text-sm"></i>加入臨時群組</a>`;
                     } else {
                         joinBtn = `<button disabled class="px-3 py-1.5 rounded-lg text-[11px] font-black shadow-sm flex items-center justify-center bg-gray-50 text-gray-400 border border-gray-200 cursor-not-allowed shrink-0 whitespace-nowrap"><i class="fas fa-comment-slash mr-1.5"></i>尚未建立群組</button>`;
                     }
 
-                    // ✨ 核心升級 2：大頭貼區塊改為「按需載入容器」與「查詢按鈕」
-                    // 加入 flex-wrap 確保極窄螢幕下能自然換行，而不會互相擠壓成直行文字
-                    // 🗑️ 已移除報名人數顯示區塊
                     const regsHtml = `<div class="mb-4 pt-4 border-t-2 border-dashed border-gray-100 bg-gray-50/80 -mx-6 px-6 shadow-inner pb-2 transition-all duration-300">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-end mb-2 gap-3 w-full">
                             <div class="flex flex-wrap items-center gap-1.5 justify-start sm:justify-end w-full">
-                                <!-- ✨ UI 升級：查詢名單按鈕精緻化 -->
                                 <button id="query-btn-${shortId}" onclick="window.fetchRegistrations('${safeEventName}', '${shortId}')" class="px-3 py-1.5 rounded-lg text-[11px] font-black shadow-sm flex items-center justify-center bg-white text-blue-600 border border-blue-300 hover:bg-blue-50 transition-colors shrink-0 whitespace-nowrap"><i class="fas fa-search mr-1.5"></i>查詢名單</button>
                                 ${joinBtn}
                                 ${adminLockBtn}
@@ -1174,84 +1401,150 @@
                         <div id="reg-avatars-box-${shortId}"></div>
                     </div>`;
                     
+                    const topAccentClass = isRegOpen ? 'border-t-emerald-500' : 'border-t-amber-400';
+                    const statusChipHtml = isRegOpen
+                        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black shrink-0"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>開放報名中</span>`
+                        : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-black shrink-0"><i class="fas fa-lock text-[10px]"></i>已停止站內報名</span>`;
+
                     let bottomRegStatusHtml = '';
                     if (isRegOpen) {
-                        bottomRegStatusHtml = `<div class="bg-yellow-50 text-yellow-700 px-4 py-2 rounded-xl border border-yellow-200 font-bold shadow-sm text-[12px] flex items-center w-full sm:w-fit"><i class="fas fa-bolt mr-1.5 animate-pulse text-yellow-500 text-sm"></i>系統開放 LINE 一鍵快速報名中</div>`;
+                        bottomRegStatusHtml = `<div class="bg-yellow-50 text-yellow-800 px-3.5 py-2 rounded-xl border border-yellow-200 font-bold shadow-sm text-[12px] flex items-center w-full sm:w-fit"><i class="fas fa-bolt mr-1.5 animate-pulse text-yellow-500 text-sm"></i>開放 LINE 一鍵快速報名</div>`;
                     } else {
-                        bottomRegStatusHtml = `<div class="bg-gray-50 text-gray-500 px-4 py-2 rounded-xl border border-gray-200 font-bold shadow-sm text-[12px] flex items-center w-full sm:w-fit"><i class="fas fa-lock mr-1.5 text-gray-400 text-sm"></i>已停止站內快速報名，請見上方說明</div>`;
+                        bottomRegStatusHtml = `<div class="bg-gray-50 text-gray-500 px-3.5 py-2 rounded-xl border border-gray-200 font-bold shadow-sm text-[12px] flex items-center w-full sm:w-fit"><i class="fas fa-lock mr-1.5 text-gray-400 text-sm"></i>已停止站內報名，請見上方說明</div>`;
                     }
 
                     let quickRegBtnHtml = '';
                     if (isRegOpen) {
-                        // ✨ 傳入 shortId 以便報名成功後自動重新整理名單
                         quickRegBtnHtml = `<button onclick="window.openRegistrationModal('${safeEventName}', '${shortId}')" class="shrink-0 w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-[#06C755] to-[#05B34C] text-white rounded-xl hover:shadow-lg transition-all text-[15px] font-black shadow-md flex items-center justify-center border-b-4 border-[#048F3A]"><i class="fab fa-line mr-2 text-xl"></i>LINE+1 快速報名</button>`;
                     } else {
                         quickRegBtnHtml = `<button disabled class="shrink-0 w-full sm:w-auto px-6 py-2.5 bg-gray-100 border border-gray-200 text-gray-400 rounded-xl cursor-not-allowed text-sm font-bold shadow-sm flex items-center justify-center"><i class="fas fa-lock mr-1.5 opacity-50"></i>報名已鎖定</button>`;
                     }
 
-                    return `<div data-event-id="${shortId}" class="bg-white p-6 rounded-2xl border border-gray-200 shadow-md relative overflow-hidden mb-6 hover:shadow-xl transition-all duration-300">
-                        
-                        <!-- ✨ 版面重組：將日期、QR Code 與分享按鈕統一移至頂部工具列，徹底解放標題寬度 -->
-                        <div class="flex flex-wrap justify-between items-start mb-3 gap-y-3 gap-x-2">
-                            <!-- ✨ UI 升級：加入倒數天數 (daysRemainingText) -->
-                            <div class="inline-flex items-center px-3 py-1.5 bg-yellow-100 text-yellow-800 rounded-lg text-sm font-bold border border-yellow-300 shadow-sm shrink-0">
-                                <i class="fas fa-clock mr-1.5"></i> 辦理日期: ${ev.date} ${daysRemainingText} <span class="ml-2 font-mono text-[10px] opacity-50">#${shortId}</span>
+                    return `<article data-event-id="${shortId}" data-legacy-id="${legacyId}" class="bg-white p-6 rounded-2xl border border-gray-200 border-t-4 ${topAccentClass} shadow-md relative overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col">
+                        <div class="flex flex-wrap justify-between items-center mb-3 gap-y-2 gap-x-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${statusChipHtml}
+                                <div class="inline-flex items-center px-2.5 py-1 bg-yellow-100 text-yellow-800 rounded-lg text-xs font-bold border border-yellow-300 shadow-sm shrink-0">
+                                    <i class="fas fa-clock mr-1.5"></i> ${window.escapeHtml(ev.date || '')} ${daysRemainingText}
+                                </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0">
                                 <button onclick="window.showQRCode('${shortId}', '${safeEventName}')" class="px-2.5 py-1.5 bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold shadow-sm transition-all flex items-center" title="顯示專屬 QR Code"><i class="fas fa-qrcode text-base"></i></button>
-                                <button onclick="window.shareSpecificEvent('${shortId}', '${safeEventName}')" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded-lg text-xs font-bold shadow-sm transition-all flex items-center"><i class="fas fa-share-alt mr-1.5"></i> 分享此活動</button>
+                                <button onclick="window.shareSpecificEvent('${shortId}', '${safeEventName}')" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded-lg text-xs font-bold shadow-sm transition-all flex items-center"><i class="fas fa-share-alt mr-1.5"></i> 分享</button>
                             </div>
                         </div>
 
-                        <h4 class="text-xl sm:text-2xl font-black text-gray-800 mb-4 tracking-wide leading-snug break-words">${ev.name}</h4>
+                        <div class="flex items-baseline justify-between gap-2 mb-3">
+                            <h4 class="text-xl sm:text-2xl font-black text-gray-800 tracking-wide leading-snug break-words">${window.escapeHtml(ev.name)}</h4>
+                            <span class="font-mono text-[10px] text-gray-400 shrink-0">#${shortId}</span>
+                        </div>
                         
                         ${infoBlockHtml}
                         ${regsHtml}
                         
-                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center pt-5 border-t-2 border-gray-100 gap-4">
+                        <div class="mt-auto flex flex-col lg:flex-row justify-between items-start lg:items-center pt-5 border-t-2 border-gray-100 gap-3">
                             <div class="flex flex-col items-start w-full lg:w-auto flex-grow">
                                 ${bottomRegStatusHtml}
                             </div>
-                            <div class="flex flex-col sm:flex-row justify-end items-center w-full lg:w-auto gap-3 shrink-0">
+                            <div class="flex flex-col sm:flex-row justify-end items-center w-full lg:w-auto gap-2.5 shrink-0">
                                 ${quickRegBtnHtml}
-                                <button onclick="${safeCalendarUrl !== '#' ? `window.open('${safeCalendarUrl}', '_blank')` : `window.showToast('活動日期格式異常，無法產生行事曆連結')`}" class="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition text-sm font-bold shadow-sm flex items-center justify-center"><i class="far fa-calendar-plus mr-1.5 text-blue-500 text-lg"></i> 加入行事曆</button>
+                                <button onclick="${safeCalendarUrl !== '#' ? `window.open('${safeCalendarUrl}', '_blank', 'noopener,noreferrer')` : `window.showToast('活動日期格式異常，無法產生行事曆連結')`}" class="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition text-sm font-bold shadow-sm flex items-center justify-center"><i class="far fa-calendar-plus mr-1.5 text-blue-500 text-lg"></i> 加入行事曆</button>
                             </div>
                         </div>
-                    </div>`;
+                    </article>`;
                 }
-            }).join('');
+            };
 
-            // 防呆深層連結跳轉
-            if (!window.hasHandledDeepLink) {
-                const urlParams = new URLSearchParams(window.location.search);
-                const eventIdParam = urlParams.get('id');
-                if (eventIdParam) {
-                    window.hasHandledDeepLink = true;
-                    let scrollAttempts = 0;
-                    
-                    // 由於活動清單被包裝在主網頁的彈出視窗(Modal)中，直接 scrollIntoView 會因為元素還隱藏著 (display:none) 而失效。
-                    // 這裡啟動每 0.5 秒檢查一次的引擎，直到視窗完全打開且卡片真實出現在畫面上，才執行精準捲動。
-                    const scrollInterval = setInterval(() => {
-                        const targetCard = document.querySelector(`#event-schedule-container [data-event-id="${eventIdParam}"]`);
-                        
-                        // offsetParent !== null 代表元素已經真實顯示在畫面上
-                        if (targetCard && targetCard.offsetParent !== null) {
-                            clearInterval(scrollInterval); // 找到目標，停止輪詢
-                            
-                            setTimeout(() => {
-                                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                targetCard.classList.add('ring-4', 'ring-blue-400', 'ring-offset-4', 'z-20', 'transition-all', 'duration-500');
-                                window.showToast('🎯 已為您精準定位到該活動！');
-                                
-                                setTimeout(() => {
-                                    targetCard.classList.remove('ring-4', 'ring-blue-400', 'ring-offset-4', 'z-20');
-                                }, 4000);
-                            }, 300); // 緩衝 0.3 秒讓 Modal 動畫平滑跑完
-                        }
-                        
-                        scrollAttempts++;
-                        if (scrollAttempts > 40) clearInterval(scrollInterval); // 20秒後若還是沒打開視窗，則自動放棄避免浪費效能
-                    }, 500);
+            // 依頁籤與摺疊狀態組裝輸出 HTML
+            const mode = window.eventFilterMode;
+            const sections = [];
+
+            if (mode === 'active') {
+                if (activeEvents.length > 0) {
+                    sections.push(`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${activeEvents.map(renderEventCard).join('')}</div>`);
+                } else {
+                    sections.push(`
+                        <div class="py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                            <i class="fas fa-calendar-day text-3xl text-emerald-300 mb-3"></i>
+                            <span class="font-bold text-gray-600">${kw ? '找不到符合條件的開放活動' : '目前尚無開放報名中的活動'}</span>
+                            ${kw ? `<button onclick="window.clearEventSearch()" class="mt-3 px-4 py-1.5 rounded-full bg-white border border-gray-300 text-xs font-bold text-gray-600 hover:bg-gray-100">清除搜尋條件</button>` : ''}
+                        </div>
+                    `);
+                }
+            } else if (mode === 'expired') {
+                if (expiredEvents.length > 0) {
+                    sections.push(`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${expiredEvents.map(renderEventCard).join('')}</div>`);
+                } else {
+                    sections.push(`
+                        <div class="py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                            <i class="fas fa-history text-3xl text-gray-300 mb-3"></i>
+                            <span class="font-bold text-gray-600">${kw ? '找不到符合條件的已結束活動' : '目前尚無已結束的活動紀錄'}</span>
+                        </div>
+                    `);
+                }
+            } else {
+                // 'all' 檢視：上方顯示開放中，下方將已結束活動預設摺疊（搜尋中則自動展開）
+                if (activeEvents.length > 0) {
+                    sections.push(`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${activeEvents.map(renderEventCard).join('')}</div>`);
+                } else if (expiredEvents.length > 0) {
+                    sections.push(`
+                        <div class="py-8 flex flex-col items-center justify-center text-gray-500 border-2 border-dashed border-emerald-200 rounded-2xl bg-emerald-50/40">
+                            <i class="fas fa-leaf text-2xl text-emerald-400 mb-2"></i>
+                            <span class="font-bold text-sm">${kw ? '開放中活動無符合結果，請查看下方已結束活動' : '目前暫無新的開放活動，可展開下方回顧過往活動'}</span>
+                        </div>
+                    `);
+                }
+
+                if (expiredEvents.length > 0) {
+                    const showExpired = window.isExpiredExpanded || Boolean(kw);
+                    sections.push(`
+                        <section class="pt-4 border-t-2 border-dashed border-gray-200">
+                            <button type="button" onclick="window.toggleExpiredSection()" class="w-full flex items-center justify-between px-5 py-3.5 rounded-2xl bg-gray-100 hover:bg-gray-200/80 border border-gray-200 transition-all text-left group">
+                                <span class="flex items-center gap-2.5 text-sm font-black text-gray-600">
+                                    <i class="fas fa-flag-checkered text-gray-400"></i>
+                                    已結束的活動與成效紀錄
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-xs text-gray-500 font-black">${expiredEvents.length}</span>
+                                </span>
+                                <span class="flex items-center gap-1.5 text-xs font-bold text-gray-500 group-hover:text-gray-700">
+                                    ${showExpired ? '收合列表 <i class="fas fa-chevron-up"></i>' : '點擊展開回顧 <i class="fas fa-chevron-down"></i>'}
+                                </span>
+                            </button>
+                            ${showExpired ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-5 animate-fade-in-down">${expiredEvents.map(renderEventCard).join('')}</div>` : ''}
+                        </section>
+                    `);
+                }
+
+                if (activeEvents.length === 0 && expiredEvents.length === 0) {
+                    sections.push(`
+                        <div class="py-12 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                            <i class="fas fa-search text-3xl text-gray-300 mb-3"></i>
+                            <span class="font-bold text-gray-600">找不到符合「${window.escapeHtml(window.eventSearchQuery)}」的活動</span>
+                            <button onclick="window.clearEventSearch()" class="mt-3 px-4 py-1.5 rounded-full bg-white border border-gray-300 text-xs font-bold text-gray-600 hover:bg-gray-100">清除搜尋條件</button>
+                        </div>
+                    `);
+                }
+            }
+
+            container.innerHTML = sections.join('');
+
+            // 深層連結定位（支援新穩定 ID 與舊格式索引 ID，並自動展開摺疊區）
+            if (!window.hasHandledDeepLink && deepLinkParam) {
+                window.hasHandledDeepLink = true;
+                const escapedId = deepLinkParam.replace(/["\\]/g, '\\$&');
+                const targetCard = document.querySelector(
+                    `#event-schedule-container [data-event-id="${escapedId}"], #event-schedule-container [data-legacy-id="${escapedId}"]`
+                );
+                if (targetCard) {
+                    setTimeout(() => {
+                        targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        targetCard.classList.add('ring-4', 'ring-blue-400', 'ring-offset-4', 'z-20', 'transition-all', 'duration-500');
+                        window.showToast('🎯 已為您精準定位到該活動！');
+                        setTimeout(() => {
+                            targetCard.classList.remove('ring-4', 'ring-blue-400', 'ring-offset-4', 'z-20');
+                        }, 4000);
+                    }, 250);
+                } else {
+                    window.showToast('⚠️ 找不到此連結對應的活動，可能已調整或移除');
                 }
             }
         };
@@ -1285,32 +1578,29 @@
         document.getElementById('messenger-fallback-btn')?.addEventListener('click', () => {
             const eventName = window.currentRegEvent || '未命名活動';
             const msgTemplate = `活動名稱: ${eventName}\n姓名: \n連絡電話: \nE-mail: \n(註:報名後請隨時留意您的信件確認報名狀態)\n說明:無法使用LINE報名請留言給我們(較晚回覆)`;
-            const textArea = document.createElement("textarea"); textArea.value = msgTemplate; textArea.style.position = "fixed"; textArea.style.left = "-9999px";
-            document.body.appendChild(textArea); textArea.focus(); textArea.select();
-            try { document.execCommand('copy'); window.showToast('📋 已複製報名格式！開啟後請直接貼上'); } catch (err) {} 
-            document.body.removeChild(textArea);
-            setTimeout(() => { window.open(`https://m.me/Satoyamadining?text=${encodeURIComponent(msgTemplate)}`, '_blank'); }, 800);
+            window.copyTextToClipboard(
+                msgTemplate,
+                '📋 已複製報名格式！開啟後請直接貼上',
+                '⚠️ 無法自動複製，請於對話框中填寫報名資訊'
+            );
+            setTimeout(() => { window.open(`https://m.me/Satoyamadining?text=${encodeURIComponent(msgTemplate)}`, '_blank', 'noopener,noreferrer'); }, 800);
         });
 
-        // ✨ 核心升級：實作管理員密碼解鎖群組連結功能
+        // 管理員密碼解鎖群組連結功能
         window.handleModalGroupLink = function(btn) {
-            // 如果已經解鎖，點擊時直接開啟網頁
             if (btn.getAttribute('data-locked') === 'false') {
-                const link = btn.getAttribute('data-link');
-                if (link) window.open(link, '_blank');
+                const link = window.safeHttpUrl(btn.getAttribute('data-link'));
+                if (link) window.open(link, '_blank', 'noopener,noreferrer');
                 return;
             }
             
-            // 尚未解鎖，要求輸入密碼
             window.customPrompt('🔐 請輸入管理員密碼以解鎖群組：', '', (pwd) => {
-                if (pwd === '545366' || pwd === '772059' || pwd === 'mori2025') {
+                if (pwd && ADMIN_PASSWORDS.includes(pwd.trim())) {
                     let groupLink = 'https://line.me/R/ti/g/6Hcvx4VKCe'; // 預設備用網址
                     
-                    // 動態抓取該活動專屬的 LINE 群組網址
                     const ev = window.currentEventsList.find(e => e.name === window.currentRegEvent);
-                    if (ev && ev.lineGroupLink) groupLink = ev.lineGroupLink;
+                    if (ev && window.safeHttpUrl(ev.lineGroupLink)) groupLink = window.safeHttpUrl(ev.lineGroupLink);
                     
-                    // 執行按鈕解鎖變色動畫
                     const unlockBtn = (id) => {
                         const el = document.getElementById(id);
                         if (el) {
@@ -1326,45 +1616,76 @@
                 } else if (pwd !== null) {
                     window.showToast('❌ 密碼錯誤！');
                 }
-            });
+            }, { isPassword: true, placeholder: '請輸入管理員密碼' });
         };
 
         document.getElementById('final-submit-reg-btn')?.addEventListener('click', async (e) => {
             if (!currentSocialData) return;
-            const originalHtml = e.currentTarget.innerHTML;
-            e.currentTarget.disabled = true; e.currentTarget.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>處理中...';
-            
-            // 防呆確認 (若本地有快取)
-            const regs = window.globalEventRegistrations[window.currentRegEvent] || [];
-            if (regs.some(r => r.socialId === currentSocialData.id)) { window.showToast('⚠️ 您已經報名過囉！'); e.currentTarget.disabled = false; e.currentTarget.innerHTML = originalHtml; return; }
+            const submitBtn = e.currentTarget;
+            const originalHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>處理中...';
             
             try {
+                // 伺服器端重複報名防呆（避免未點「查詢名單」時重複寫入）
+                let isDuplicate = false;
+                if (db) {
+                    try {
+                        const dupQ = query(
+                            collection(db, 'event_registrations'),
+                            where('eventName', '==', window.currentRegEvent),
+                            where('socialId', '==', currentSocialData.id)
+                        );
+                        const dupSnap = await getDocs(dupQ);
+                        isDuplicate = !dupSnap.empty;
+                    } catch (dupErr) {
+                        const cachedRegs = window.globalEventRegistrations[window.currentRegEvent] || [];
+                        isDuplicate = cachedRegs.some(r => r.socialId === currentSocialData.id);
+                    }
+                }
+                if (isDuplicate) {
+                    window.showToast('⚠️ 您已經報名過囉！');
+                    return;
+                }
+
                 const regData = { eventName: window.currentRegEvent, platform: currentSocialData.platform, socialId: currentSocialData.id, socialName: currentSocialData.name, socialPicture: currentSocialData.picture, userId: state.playerCode || 'anonymous', timestamp: serverTimestamp() };
                 await addDoc(collection(db, 'event_registrations'), regData);
                 window.showToast('✅ 報名成功！大頭貼已即時上榜。');
                 window.closeModal('event-registration-modal');
                 
-                // ✨ 體驗優化：報名成功後，強制清除該活動的舊快取，並自動呼叫查詢，讓旅客立刻看到自己的大頭貼！
+                // 報名成功後清除舊快取並自動刷新名單（支援 LIFF 回跳後自動反查 shortId）
                 delete window.globalEventRegistrations[window.currentRegEvent];
-                if (window.currentRegShortId) {
-                    window.fetchRegistrations(encodeURIComponent(window.currentRegEvent), window.currentRegShortId);
+                let targetShortId = window.currentRegShortId;
+                if (!targetShortId) {
+                    const matchedEv = window.currentEventsList.find(item => item.name === window.currentRegEvent);
+                    if (matchedEv) targetShortId = window.getEventStableId(matchedEv);
                 }
-                
-            } catch (err) { window.showToast(`🚨 報名失敗: ${err.message}`); } finally { e.currentTarget.disabled = false; e.currentTarget.innerHTML = originalHtml; }
+                if (targetShortId) {
+                    window.fetchRegistrations(encodeURIComponent(window.currentRegEvent), targetShortId);
+                }
+            } catch (err) {
+                window.showToast(`🚨 報名失敗: ${err.message || err}`);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalHtml;
+            }
         });
 
         let currentSocialData = null; 
         window.openRegistrationModal = async function(encodedEventName, shortId) {
             const eventName = decodeURIComponent(encodedEventName);
             window.currentRegEvent = eventName;
-            window.currentRegShortId = shortId; // 記錄 ID，以便報名後自動刷新名單
+            if (shortId) {
+                window.currentRegShortId = shortId;
+            } else {
+                const matchedEv = window.currentEventsList.find(item => item.name === eventName);
+                window.currentRegShortId = matchedEv ? window.getEventStableId(matchedEv) : '';
+            }
             
             const nameEl = document.getElementById('reg-event-name'); if(nameEl) nameEl.textContent = eventName;
             document.getElementById('social-auth-step').classList.remove('hidden');
             document.getElementById('social-preview-step').classList.add('hidden');
             currentSocialData = null;
 
-            // ✨ 防呆重置：每次打開彈窗時，確保群組按鈕恢復為「嚴格上鎖」狀態
             const resetBtn = (id, extraClasses) => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1393,43 +1714,42 @@
         };
 
         document.getElementById('line-login-btn')?.addEventListener('click', async () => {
-            localStorage.setItem('pending_line_reg_event', window.currentRegEvent);
+            localStorage.setItem('pending_line_reg_event', window.currentRegEvent || '');
+            if (window.currentRegShortId) {
+                localStorage.setItem('pending_line_reg_id', window.currentRegShortId);
+            }
             try {
                 await liff.ready; 
                 if (!liff.isLoggedIn()) {
                     const redirectUrl = new URL(window.location.href);
-                    redirectUrl.searchParams.set('line_reg', encodeURIComponent(window.currentRegEvent));
+                    redirectUrl.searchParams.set('line_reg', encodeURIComponent(window.currentRegEvent || ''));
+                    if (window.currentRegShortId) {
+                        redirectUrl.searchParams.set('line_reg_id', window.currentRegShortId);
+                    }
                     liff.login({ redirectUri: redirectUrl.toString() });
                 }
             } catch (err) { window.showToast('🚨 授權啟動失敗'); }
         });
 
         document.addEventListener('DOMContentLoaded', async () => {
-            // ✨ 啟動智慧偵測引擎
             window.detectInAppBrowser();
 
-            // ✨ 補強：為電腦版或不支援原生分享的瀏覽器，綁定「備用分享視窗」的按鈕功能
             document.getElementById('share-line-btn')?.addEventListener('click', () => {
                 const data = window.currentShareData;
-                if(data) window.open(`https://line.me/R/msg/text/?${encodeURIComponent(data.text)}`, '_blank');
+                if(data) window.open(`https://line.me/R/msg/text/?${encodeURIComponent(data.text)}`, '_blank', 'noopener,noreferrer');
             });
             document.getElementById('share-fb-btn')?.addEventListener('click', () => {
                 const data = window.currentShareData;
-                if(data) window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(data.url)}`, '_blank');
+                if(data) window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(data.url)}`, '_blank', 'noopener,noreferrer');
             });
             document.getElementById('share-x-btn')?.addEventListener('click', () => {
                 const data = window.currentShareData;
-                if(data) window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(data.text)}`, '_blank');
+                if(data) window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(data.text)}`, '_blank', 'noopener,noreferrer');
             });
             document.getElementById('share-copy-btn')?.addEventListener('click', () => {
                 const data = window.currentShareData;
                 if(!data) return;
-                const dummy = document.createElement('textarea');
-                document.body.appendChild(dummy);
-                dummy.value = data.text;
-                dummy.select();
-                try { document.execCommand('copy'); window.showToast('📋 網址與活動資訊已複製！'); } catch(e) {}
-                document.body.removeChild(dummy);
+                window.copyTextToClipboard(data.text, '📋 網址與活動資訊已複製！');
                 window.closeModal('share-event-modal');
             });
 
@@ -1437,20 +1757,31 @@
                 try {
                     await liff.init({ liffId: MY_LINE_LIFF_ID });
                     if (liff.isLoggedIn()) {
-                        let urlParams = new URLSearchParams(window.location.search);
+                        const urlParams = new URLSearchParams(window.location.search);
                         let urlEvent = urlParams.get('line_reg');
+                        let urlEventId = urlParams.get('line_reg_id');
                         if (!urlEvent && urlParams.has('liff.state')) {
-                            const stateParams = new URLSearchParams(urlParams.get('liff.state').startsWith('?') ? urlParams.get('liff.state').substring(1) : urlParams.get('liff.state'));
+                            const rawState = urlParams.get('liff.state');
+                            const stateParams = new URLSearchParams(rawState.startsWith('?') ? rawState.substring(1) : rawState);
                             urlEvent = stateParams.get('line_reg');
+                            if (!urlEventId) urlEventId = stateParams.get('line_reg_id');
                         }
-                        let pendingEvent = urlEvent ? decodeURIComponent(urlEvent) : localStorage.getItem('pending_line_reg_event');
+                        const pendingEvent = urlEvent ? decodeURIComponent(urlEvent) : localStorage.getItem('pending_line_reg_event');
+                        const pendingShortId = urlEventId || localStorage.getItem('pending_line_reg_id') || '';
                         if (pendingEvent) {
-                            try { const cUrl = new URL(window.location); cUrl.searchParams.delete('line_reg'); cUrl.searchParams.delete('liff.state'); window.history.replaceState({}, '', cUrl); } catch(e) {}
+                            try {
+                                const cUrl = new URL(window.location);
+                                cUrl.searchParams.delete('line_reg');
+                                cUrl.searchParams.delete('line_reg_id');
+                                cUrl.searchParams.delete('liff.state');
+                                window.history.replaceState({}, '', cUrl);
+                            } catch(e) {}
                             const profile = await liff.getProfile();
                             currentSocialData = { platform: 'LINE', id: profile.userId, name: profile.displayName, picture: profile.pictureUrl || 'https://via.placeholder.com/150' };
                             window.currentRegEvent = pendingEvent;
-                            window.openRegistrationModal(encodeURIComponent(pendingEvent));
+                            window.openRegistrationModal(encodeURIComponent(pendingEvent), pendingShortId);
                             localStorage.removeItem('pending_line_reg_event');
+                            localStorage.removeItem('pending_line_reg_id');
                         }
                     }
                 } catch(e) {}
