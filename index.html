@@ -1165,24 +1165,27 @@
                 const app = initializeApp(firebaseConfig); 
                 db = getFirestore(app); 
                 enableMultiTabIndexedDbPersistence(db).catch(() => {});
-                const auth = getAuth(app);
-                
-                signInAnonymously(auth).catch((err) => { 
-                    isOfflineMode = true; 
-                    window.updateConnectionStatus('offline', err.message);
-                    window.stopLoadingSpinners(err.message);
-                });
 
+                // 直接啟動雲端即時同步，避免同場域 Wi-Fi 多人共用 IP 觸發匿名登入限流時誤將使用者踢入離線模式
                 let pageLoaded = false;
-                onAuthStateChanged(auth, user => {
-                    if(user && db) { 
-                        window.initGlobalCounters(); 
-                        window.updateConnectionStatus('online'); 
-                        if(!pageLoaded) { pageLoaded = true; setDoc(doc(db, 'system_stats', 'global_absolute'), {visitor_count: increment(1)}, {merge:true}).catch(()=>{}); } 
-                    } else {
-                        if (!isOfflineMode) window.stopLoadingSpinners('等待授權...');
-                    } 
-                });
+                const startMainCloudSync = () => {
+                    if (pageLoaded || !db) return;
+                    pageLoaded = true;
+                    window.initGlobalCounters();
+                    window.updateConnectionStatus('online');
+                    setDoc(doc(db, 'system_stats', 'global_absolute'), { visitor_count: increment(1) }, { merge: true }).catch(() => {});
+                };
+                startMainCloudSync();
+
+                try {
+                    const auth = getAuth(app);
+                    signInAnonymously(auth).catch((err) => { 
+                        console.warn('匿名授權受限，維持公開雲端讀寫連線:', err?.code || err?.message);
+                    });
+                    onAuthStateChanged(auth, user => {
+                        if (user && db) startMainCloudSync();
+                    });
+                } catch (authErr) {}
             } catch(e) { 
                 isOfflineMode = true; 
                 window.updateConnectionStatus('offline', e.message); 
@@ -1770,16 +1773,17 @@
             window.openModal('external-poi-modal');
         };
 
-        // 開啟企業 / 政府永續儀表板彈窗
+        // 開啟企業 / 政府永續儀表板彈窗（採用同源相對路徑，確保線上與本機預覽皆一致連動）
         window.openDashboardModal = function(tab = 'ent') {
             const iframe = document.getElementById('dashboard-iframe');
             if (iframe) {
-                const targetUrl = `https://farmcmd.github.io/ESGT/dashboard.html?tab=${encodeURIComponent(tab)}`;
-                if (iframe.src !== targetUrl) {
+                const targetRel = `dashboard.html?tab=${encodeURIComponent(tab)}`;
+                const currentAttr = iframe.getAttribute('src') || '';
+                if (currentAttr !== targetRel) {
                     iframe.onload = () => {
                         iframe.contentWindow?.postMessage({ action: 'SYNC_FROM_MAIN', state: state, events: window.globalLotteryEvents || [] }, '*');
                     };
-                    iframe.src = targetUrl;
+                    iframe.setAttribute('src', targetRel);
                 } else {
                     iframe.contentWindow?.postMessage({ action: 'SYNC_FROM_MAIN', state: state, events: window.globalLotteryEvents || [] }, '*');
                 }
@@ -2209,7 +2213,7 @@
 
             const ticketList=document.getElementById('lottery-ticket-list');
             if(state.lotteryTickets&&state.lotteryTickets.length>0){ if(ticketList){ticketList.innerHTML=state.lotteryTickets.map(t=>`<span class="bg-white border border-yellow-300 text-yellow-700 px-2 py-0.5 rounded shadow-sm text-[10px] sm:text-[11px] font-mono tracking-widest shrink-0" title="${t.eventName}">#${t.serial}</span>`).join('');} }else{ if(ticketList){ticketList.innerHTML=`<span class="text-[11px] text-gray-400 font-bold">尚未獲得序號</span>`;} }
-            const iframe=document.getElementById('dashboard-iframe'); if(iframe&&iframe.contentWindow){iframe.contentWindow.postMessage({action:'SYNC_FROM_MAIN',state:state,events:window.globalLotteryEvents||[]},'*');}
+            if(!window._suppressIframeSync){ const iframe=document.getElementById('dashboard-iframe'); if(iframe&&iframe.contentWindow){iframe.contentWindow.postMessage({action:'SYNC_FROM_MAIN',state:state,events:window.globalLotteryEvents||[]},'*');} }
         };
 
         window.updateGlobalSummary=function(){
@@ -2449,6 +2453,33 @@
                 }
                 if (event.data && event.data.action === 'SWITCH_TAB') { if (event.data.tab === 'gov') document.getElementById('tab-btn-gov')?.click(); else document.getElementById('tab-btn-ent')?.click(); }
                 if (event.data && event.data.action === 'CLOSE_MODAL') { window.closeModal('dashboard-iframe-modal'); }
+                if (event.data && event.data.action === 'SYNC_FROM_DASHBOARD' && event.data.state) {
+                    window._suppressIframeSync = true;
+                    try {
+                        const ds = event.data.state;
+                        state = {
+                            ...state,
+                            totalMileage: ds.totalMileage ?? 0,
+                            totalCarbon: ds.totalCarbon ?? 0,
+                            totalScore: ds.totalScore ?? 0,
+                            greenProcure: ds.greenProcure ?? 0,
+                            sroiProcure: ds.sroiProcure ?? 0,
+                            projectProcure: ds.projectProcure ?? 0,
+                            checkoutHistory: Array.isArray(ds.checkoutHistory) ? ds.checkoutHistory : (state.checkoutHistory || []),
+                            lotteryTickets: Array.isArray(ds.lotteryTickets) ? ds.lotteryTickets : (state.lotteryTickets || []),
+                            activityLogs: Array.isArray(ds.activityLogs) ? ds.activityLogs : (state.activityLogs || []),
+                            lastResetAt: ds.lastResetAt || Date.now()
+                        };
+                        window.saveData();
+                        window.updateDisplays();
+                        if (typeof window.renderCheckoutHistory === 'function') window.renderCheckoutHistory();
+                        if (typeof window.renderLogs === 'function') window.renderLogs();
+                    } catch (syncErr) {
+                        console.error('接收歸戶回傳狀態失敗:', syncErr);
+                    } finally {
+                        window._suppressIframeSync = false;
+                    }
+                }
                 if (event.data && event.data.type === 'SYNC_HERO_INDEX') {
                     if (typeof event.data.heroIndex !== 'undefined') {
                         state.heroIndex = parseInt(event.data.heroIndex) || 0;
