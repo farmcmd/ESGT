@@ -50,6 +50,32 @@
             100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
         }
         .highlight-target { animation: highlightPulse 2s ease-out 2; border-color: #facc15 !important; }
+
+        /* 3D 可愛里山公仔浮動立體動畫與點擊消失特效 */
+        @keyframes mascotFloat3D {
+            0%, 100% { transform: perspective(500px) translateY(0px) rotateY(-6deg) rotateZ(-1.5deg) scale(1); }
+            50% { transform: perspective(500px) translateY(-7px) rotateY(8deg) rotateZ(2deg) scale(1.04); }
+        }
+        @keyframes mascotBubbleGlow {
+            0%, 100% { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.28), 0 0 0 2px rgba(253, 224, 71, 0.65); }
+            50% { box-shadow: 0 14px 30px -5px rgba(0, 0, 0, 0.35), 0 0 14px 3px rgba(253, 224, 71, 0.9); }
+        }
+        .mascot-3d-bob {
+            animation: mascotFloat3D 2.8s ease-in-out infinite;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+        .mascot-speech-bubble {
+            animation: mascotBubbleGlow 2.8s ease-in-out infinite;
+        }
+        #traveler-mascot-guide {
+            transition: opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #traveler-mascot-guide.mascot-dismissing {
+            opacity: 0 !important;
+            transform: translateY(-10px) scale(0.82) !important;
+            pointer-events: none !important;
+        }
     </style>
 </head>
 <body class="font-sans antialiased overflow-x-hidden">
@@ -60,7 +86,7 @@
         <div class="w-full flex justify-between items-center gap-2 px-3 pt-3 md:px-5 md:pt-4 relative z-[100]">
             <div id="connection-status" class="flex items-center bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 shadow-sm transition-all" title="資料庫連線狀態"><i class="fas fa-circle-notch fa-spin text-yellow-400 mr-2 text-xs"></i><span class="text-white/90 text-xs font-bold tracking-wide">連線中...</span></div>
             <div class="flex items-center gap-2">
-                <button onclick="window.open('https://farmcmd.github.io/ESGT/lottery.html?auth=545366', '_blank')" class="flex items-center gap-1.5 bg-black/30 hover:bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 shadow-sm transition-all group cursor-pointer outline-none"><i class="fas fa-gift text-yellow-400 text-sm group-hover:scale-110 group-hover:animate-bounce transition-transform"></i><span class="text-white/90 text-xs font-bold tracking-wide hidden md:inline">抽獎中心</span></button>
+                <button onclick="window.openLotteryAuthModal()" class="flex items-center gap-1.5 bg-black/30 hover:bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 shadow-sm transition-all group cursor-pointer outline-none" title="抽獎中心安全登入"><i class="fas fa-gift text-yellow-400 text-sm group-hover:scale-110 group-hover:animate-bounce transition-transform"></i><span class="text-white/90 text-xs font-bold tracking-wide hidden md:inline">抽獎中心</span></button>
                 <button id="header-share-btn" class="flex items-center gap-1.5 bg-black/30 hover:bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 shadow-sm transition-all group"><i class="fas fa-qrcode text-white/90 text-sm group-hover:scale-110 transition-transform"></i><span class="text-white/90 text-xs font-bold tracking-wide hidden md:inline">分享</span></button>
                 <div class="flex items-center gap-2 bg-black/30 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 shadow-sm notranslate"><i class="fas fa-globe text-white/90 text-sm"></i><span class="text-white/90 text-xs font-bold tracking-wide">Language:</span><select id="custom-lang-select" class="bg-white/95 text-mori-dark text-[13px] font-bold rounded flex-1 px-2 py-0.5 outline-none cursor-pointer border border-white/50 shadow-inner min-w-[130px]"><option value="zh-TW">繁體中文 (預設)</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="vi">Tiếng Việt</option></select></div>
             </div>
@@ -69,10 +95,40 @@
         <canvas id="header-canvas"></canvas>
         <div class="flex-1 flex flex-col justify-center items-center pb-8 px-4 md:pb-12 w-full z-10">
             <div class="header-content w-full max-w-4xl mx-auto"><h1 class="text-3xl md:text-5xl font-bold tracking-wide mb-2 drop-shadow-md">探探里山-永續旅遊</h1><p class="mt-2 text-[10px] md:text-xs font-light tracking-wider opacity-90">~探索里山的生活方式，學習低碳永續~行動紀錄與活動成果平台~</p></div>
-            <div class="mt-4 mb-2 flex justify-center items-center gap-2 text-sm md:text-base text-white bg-black/20 py-2.5 px-6 rounded-full backdrop-blur-md inline-flex shadow-inner border border-white/10 transition-all hover:bg-black/30"><i class="fas fa-user-circle text-white/80 mr-1 text-lg"></i><span class="font-medium tracking-wide">旅者: </span><input type="text" id="player-name" class="border-b-2 border-white/50 focus:outline-none focus:border-white text-center w-24 md:w-32 bg-transparent text-white font-bold placeholder-white/50 transition-colors" placeholder="輸入姓名"><span class="mx-2 text-white/40">|</span><span class="font-medium tracking-wide">代碼: </span><span id="player-code" class="font-mono font-bold text-yellow-300 tracking-widest text-lg drop-shadow-sm">...</span><div class="w-px h-4 bg-white/30 mx-1 md:mx-2"></div><button onclick="window.openModal('enterprise-info-modal')" class="bg-mori-forest/90 hover:bg-green-500 text-white rounded-full w-7 h-7 flex items-center justify-center transition-all shadow-md border border-white/30 group relative outline-none" title="設定所屬企業/團體"><i class="fas fa-leaf text-sm group-hover:scale-110 transition-transform"></i></button></div>
+            <div class="relative mt-4 mb-2 flex flex-col xl:flex-row justify-center items-center">
+                <div class="flex flex-wrap justify-center items-center gap-2 text-sm md:text-base text-white bg-black/25 py-2.5 px-5 md:px-6 rounded-full backdrop-blur-md inline-flex shadow-inner border border-white/15 transition-all hover:bg-black/35">
+                    <i class="fas fa-user-circle text-white/85 mr-0.5 text-lg"></i>
+                    <span class="font-medium tracking-wide">旅者: </span>
+                    <input type="text" id="player-name" class="border-b-2 border-yellow-300/80 focus:outline-none focus:border-yellow-300 text-center w-28 md:w-36 bg-transparent text-white font-bold placeholder-white/60 transition-colors" placeholder="輸入暱稱或姓名" autocomplete="nickname">
+                    <span class="mx-1.5 text-white/40">|</span>
+                    <span class="font-medium tracking-wide">代碼: </span>
+                    <span id="player-code" class="font-mono font-bold text-yellow-300 tracking-widest text-base md:text-lg drop-shadow-sm">...</span>
+                    <div class="w-px h-4 bg-white/30 mx-1 md:mx-1.5"></div>
+                    <button onclick="window.openModal('enterprise-info-modal')" class="bg-emerald-600/95 hover:bg-emerald-500 text-white rounded-full px-3 py-1 flex items-center justify-center gap-1.5 transition-all shadow-md border border-yellow-200/50 group relative outline-none" title="企業員工報到／設定所屬企業與團體">
+                        <i class="fas fa-leaf text-xs text-yellow-200 group-hover:scale-110 transition-transform"></i>
+                        <span class="text-xs font-bold tracking-wide whitespace-nowrap">企業報到</span>
+                    </button>
+                </div>
+
+                <!-- 🌟 3D 可愛里山石虎公仔導引提示（點擊旅者輸入框後自動消失） -->
+                <div id="traveler-mascot-guide" class="mt-3 xl:mt-0 xl:absolute xl:left-full xl:top-1/2 xl:-translate-y-1/2 xl:ml-3.5 z-30 flex items-center gap-2 select-none" role="status" aria-live="polite">
+                    <img src="images/mascot_3d_guide.png" alt="里山石虎小旅者 3D 導引公仔" class="w-16 h-16 md:w-[74px] md:h-[74px] object-contain shrink-0 drop-shadow-[0_10px_12px_rgba(0,0,0,0.42)] mascot-3d-bob pointer-events-none">
+                    <div class="relative bg-gradient-to-br from-white via-[#FFFDF7] to-[#FEF9C3] text-gray-800 px-3.5 py-2.5 rounded-2xl mascot-speech-bubble border-2 border-yellow-300 text-left max-w-[235px] sm:max-w-[255px]">
+                        <!-- 桌機版左側指向箭頭 / 手機版上方指向箭頭 -->
+                        <div class="hidden xl:block absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white border-l-2 border-b-2 border-yellow-300 rotate-45"></div>
+                        <div class="xl:hidden absolute -top-2 left-8 w-3.5 h-3.5 bg-white border-l-2 border-t-2 border-yellow-300 rotate-45"></div>
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">✨ 里山小旅者提醒</span>
+                        </div>
+                        <p class="text-[11px] md:text-xs font-bold leading-snug text-gray-700">
+                            請點輸入框填寫<span class="text-mori-forest font-black underline decoration-yellow-400 decoration-2">暱稱或姓名</span>，企業夥伴別忘了點選 <span class="inline-flex items-center text-emerald-700 font-black"><i class="fas fa-leaf text-[10px] mx-0.5"></i>企業員工報到</span> 喔！
+                        </p>
+                    </div>
+                </div>
+            </div>
             <div id="enterprise-badge-container" class="hidden mb-2 justify-center items-center gap-2 text-[11px] md:text-xs text-white bg-mori-forest/80 py-1.5 px-4 rounded-full backdrop-blur-md shadow-inner border border-white/20 transition-all animate-fade-in-down cursor-pointer hover:bg-mori-dark" onclick="window.openModal('enterprise-info-modal')" title="點擊修改綁定"><i class="fas fa-building mr-1 text-yellow-300"></i><span id="display-enterprise-name" class="font-bold tracking-wide"></span><span class="mx-1 text-white/40">|</span><i class="fas fa-id-badge mr-1 text-blue-300"></i><span id="display-enterprise-emp-id" class="font-mono font-bold tracking-wider"></span></div>
             <div id="lottery-ticket-bar" class="hidden items-center justify-between bg-gradient-to-r from-yellow-50 to-orange-50 px-3 py-2 rounded-xl border border-yellow-200 shadow-sm overflow-hidden animate-fade-in-down w-full max-w-4xl mt-4 mb-2 gap-2"><div class="flex items-center overflow-hidden flex-1"><div class="flex items-center shrink-0 mr-2 sm:mr-3 border-r border-yellow-200 pr-2 sm:pr-3"><i class="fas fa-ticket-alt text-yellow-500 text-sm md:text-base mr-1.5"></i><span class="text-[11px] md:text-xs font-black text-yellow-800 tracking-wide">序號</span></div><div id="lottery-ticket-list" class="flex gap-2 overflow-x-auto ticket-scrollbar pb-1.5 items-center flex-1"><span class="text-[11px] text-gray-400 font-bold">尚未獲得序號</span></div></div><button onclick="window.openLatestEventsModal()" class="shrink-0 flex items-center bg-white/95 px-3 py-1.5 rounded-lg border-2 border-yellow-300 shadow-sm hover:shadow hover:bg-yellow-50 transition-all group active:scale-95 cursor-pointer"><i class="fas fa-gift text-red-500 mr-1.5 group-hover:animate-bounce text-[12px]"></i><span class="text-[10px] md:text-[11px] font-black text-red-600 tracking-wide mr-1.5 whitespace-nowrap">活動列表</span><div class="h-3.5 w-px bg-yellow-200 mx-1.5"></div><span id="latest-event-light" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 shadow-sm animate-pulse" title="抽獎活動關閉中"></span><i class="fas fa-chevron-right text-[10px] text-yellow-500 ml-1.5 group-hover:translate-x-0.5 transition-transform"></i></button></div>
-            <div class="flex justify-center w-full mt-4 mb-2 animate-fade-in-down" style="animation-delay:0.1s;"><a href="https://farmcmd.github.io/ESGT/events.html" target="_blank" class="px-6 py-2 bg-gradient-to-r from-yellow-400 to-yellow-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all text-sm flex items-center group animate-pulse inline-flex"><i class="fas fa-ticket-alt mr-2 group-hover:scale-110 transition-transform"></i> 前往最新活動與報名資訊</a></div>
+            <div class="flex justify-center w-full mt-4 mb-2 animate-fade-in-down" style="animation-delay:0.1s;"><a href="events.html" target="_blank" rel="noopener noreferrer" class="px-6 py-2 bg-gradient-to-r from-yellow-400 to-yellow-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all text-sm flex items-center group animate-pulse inline-flex"><i class="fas fa-ticket-alt mr-2 group-hover:scale-110 transition-transform"></i> 前往最新活動與報名資訊</a></div>
         </div>
     </header>
 
@@ -94,6 +150,40 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
                     <button onclick="window.openDashboardModal('ent')" class="py-3 px-4 bg-gradient-to-r from-mori-forest to-mori-sage hover:from-mori-dark hover:to-mori-forest text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"><i class="fas fa-building text-yellow-300"></i>企業永續儀表板 / 歸戶</button>
                     <button onclick="window.openDashboardModal('gov')" class="py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"><i class="fas fa-landmark text-yellow-300"></i>政府計畫儀表板 / 歸戶</button>
+                </div>
+
+                <!-- 🌟 里山生態島、電子書、公民科學 快速探索圖示入口列 -->
+                <div class="mt-5 pt-5 border-t border-mori-light/80 max-w-3xl mx-auto">
+                    <p class="text-[11px] md:text-xs font-bold text-gray-500 text-center tracking-widest mb-3"><i class="fas fa-compass text-mori-sage mr-1.5"></i>里山知識與生態探索專區</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <a href="https://farmcmd.github.io/ESGT/eco_landscape.html" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3 p-3 rounded-xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200 hover:border-emerald-400 hover:shadow-md hover:-translate-y-0.5 transition-all">
+                            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-mori-forest text-white flex items-center justify-center text-xl shadow-sm shrink-0 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-mountain-sun"></i>
+                            </div>
+                            <div class="min-w-0 text-left">
+                                <div class="text-sm font-black text-emerald-900 flex items-center gap-1">里山生態島 <i class="fas fa-external-link-alt text-[10px] opacity-60"></i></div>
+                                <div class="text-[11px] font-medium text-emerald-700/80 truncate">微棲地探索與農村文化導覽</div>
+                            </div>
+                        </a>
+                        <a href="https://wayne2sky.github.io/satoyama-flipbooks/" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3 p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-100/60 border border-amber-200 hover:border-amber-400 hover:shadow-md hover:-translate-y-0.5 transition-all">
+                            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-book-open"></i>
+                            </div>
+                            <div class="min-w-0 text-left">
+                                <div class="text-sm font-black text-amber-900 flex items-center gap-1">電子書 <i class="fas fa-external-link-alt text-[10px] opacity-60"></i></div>
+                                <div class="text-[11px] font-medium text-amber-700/80 truncate">里山翻頁繪本與數位書冊庫</div>
+                            </div>
+                        </a>
+                        <a href="https://agrics-citizen-science.web.app/index.html" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3 p-3 rounded-xl bg-gradient-to-br from-cyan-50 to-sky-100/70 border border-cyan-200 hover:border-cyan-400 hover:shadow-md hover:-translate-y-0.5 transition-all">
+                            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white flex items-center justify-center text-xl shadow-sm shrink-0 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-microscope"></i>
+                            </div>
+                            <div class="min-w-0 text-left">
+                                <div class="text-sm font-black text-cyan-900 flex items-center gap-1">公民科學 <i class="fas fa-external-link-alt text-[10px] opacity-60"></i></div>
+                                <div class="text-[11px] font-medium text-cyan-700/80 truncate">農業生態公民科學調查平台</div>
+                            </div>
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -213,7 +303,7 @@
                     </div>
                     <iframe 
                         id="sroi-3d-iframe"
-                        src="https://farmcmd.github.io/ESGT/SROI.html" 
+                        src="SROI.html" 
                         class="w-full h-full border-0"
                         title="里山 SROI 3D 群島互動視窗"
                         loading="lazy"
@@ -239,12 +329,51 @@
                  </div>
              </div>
              
-             <!-- 🌟 右下角懸浮按鈕區 -->
-             <div class="fixed bottom-8 right-6 md:bottom-12 md:right-10 z-[90] flex flex-col items-center gap-4">
-                 <button onclick="window.openChatModal()" class="flex flex-col items-center group transition-transform hover:-translate-y-2 outline-none cursor-pointer"><div class="bg-gradient-to-b from-blue-50 to-blue-100 text-blue-500 rounded-full shadow-[0_10px_25px_rgba(59,130,246,0.5)] border-4 border-blue-200 flex items-center justify-center w-14 h-14 text-2xl relative overflow-hidden"><div class="absolute inset-0 bg-blue-400 opacity-0 group-hover:opacity-20 transition-opacity"></div><i class="fas fa-comment-dots transform group-hover:scale-110 transition-transform duration-300"></i></div><span class="mt-2 bg-blue-700/90 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md backdrop-blur-sm tracking-widest whitespace-nowrap border border-blue-500/50">小幫手</span></button>
-                 <button onclick="window.openEarthLogGame()" class="flex flex-col items-center group transition-transform hover:-translate-y-2 outline-none cursor-pointer"><div class="bg-gradient-to-b from-green-50 to-green-100 text-green-600 rounded-full shadow-[0_10px_25px_rgba(16,185,129,0.5)] border-4 border-green-200 flex items-center justify-center w-14 h-14 text-3xl relative overflow-hidden"><div class="absolute inset-0 bg-green-400 opacity-0 group-hover:opacity-20 transition-opacity"></div><span class="transform group-hover:rotate-12 transition-transform duration-300">🌍</span></div><span class="mt-2 bg-green-700/90 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md backdrop-blur-sm tracking-widest whitespace-nowrap border border-green-500/50 animate-pulse">地球日誌</span></button>
+             <!-- 🌟 右下角懸浮按鈕區（里山生態島、電子書、公民科學、小幫手、快速指引） -->
+             <div class="fixed bottom-4 right-3 md:bottom-8 md:right-7 z-[90] flex flex-col items-center gap-2.5 md:gap-3">
+                 <button onclick="window.openChatModal()" class="flex flex-col items-center group transition-transform hover:-translate-y-1.5 outline-none cursor-pointer" title="開啟里山永續小幫手">
+                     <div class="bg-gradient-to-b from-blue-50 to-blue-100 text-blue-600 rounded-full shadow-[0_8px_20px_rgba(59,130,246,0.45)] border-[3px] border-blue-200 flex items-center justify-center w-11 h-11 md:w-13 md:h-13 text-lg md:text-xl relative overflow-hidden">
+                         <div class="absolute inset-0 bg-blue-400 opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                         <i class="fas fa-comment-dots transform group-hover:scale-110 transition-transform duration-300"></i>
+                     </div>
+                     <span class="mt-1 bg-blue-700/95 text-white text-[10px] md:text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-sm tracking-wider whitespace-nowrap border border-blue-400/50">小幫手</span>
+                 </button>
+
+                 <!-- 🌟 里山生態島（原地球日誌升級） -->
+                 <a href="https://farmcmd.github.io/ESGT/eco_landscape.html" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center group transition-transform hover:-translate-y-1.5 outline-none cursor-pointer" title="前往里山生態島微棲地探索與農村文化導覽">
+                     <div class="bg-gradient-to-b from-emerald-50 to-green-100 text-emerald-600 rounded-full shadow-[0_8px_20px_rgba(16,185,129,0.48)] border-[3px] border-emerald-200 flex items-center justify-center w-11 h-11 md:w-13 md:h-13 text-lg md:text-xl relative overflow-hidden">
+                         <div class="absolute inset-0 bg-emerald-400 opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                         <i class="fas fa-mountain-sun transform group-hover:scale-110 transition-transform duration-300"></i>
+                     </div>
+                     <span class="mt-1 bg-emerald-700/95 text-white text-[10px] md:text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-sm tracking-wider whitespace-nowrap border border-emerald-400/50 animate-pulse">里山生態島</span>
+                 </a>
+
+                 <!-- 🌟 電子書 -->
+                 <a href="https://wayne2sky.github.io/satoyama-flipbooks/" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center group transition-transform hover:-translate-y-1.5 outline-none cursor-pointer" title="前往里山電子書書庫">
+                     <div class="bg-gradient-to-b from-amber-50 to-orange-100 text-amber-600 rounded-full shadow-[0_8px_20px_rgba(245,158,11,0.45)] border-[3px] border-amber-200 flex items-center justify-center w-11 h-11 md:w-13 md:h-13 text-lg md:text-xl relative overflow-hidden">
+                         <div class="absolute inset-0 bg-amber-400 opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                         <i class="fas fa-book-open transform group-hover:scale-110 transition-transform duration-300"></i>
+                     </div>
+                     <span class="mt-1 bg-amber-700/95 text-white text-[10px] md:text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-sm tracking-wider whitespace-nowrap border border-amber-400/50">電子書</span>
+                 </a>
+
+                 <!-- 🌟 公民科學 -->
+                 <a href="https://agrics-citizen-science.web.app/index.html" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center group transition-transform hover:-translate-y-1.5 outline-none cursor-pointer" title="前往農業生態公民科學平台">
+                     <div class="bg-gradient-to-b from-cyan-50 to-sky-100 text-cyan-600 rounded-full shadow-[0_8px_20px_rgba(6,182,212,0.45)] border-[3px] border-cyan-200 flex items-center justify-center w-11 h-11 md:w-13 md:h-13 text-lg md:text-xl relative overflow-hidden">
+                         <div class="absolute inset-0 bg-cyan-400 opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                         <i class="fas fa-microscope transform group-hover:scale-110 transition-transform duration-300"></i>
+                     </div>
+                     <span class="mt-1 bg-cyan-700/95 text-white text-[10px] md:text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-sm tracking-wider whitespace-nowrap border border-cyan-400/50">公民科學</span>
+                 </a>
+
                  <!-- 🌟 快速指引按鈕 -->
-                 <button onclick="window.openQuickGuideModal()" class="flex flex-col items-center group transition-transform hover:-translate-y-2 outline-none cursor-pointer"><div class="bg-gradient-to-b from-rose-50 to-rose-100 text-rose-500 rounded-full shadow-[0_10px_25px_rgba(244,63,94,0.5)] border-4 border-rose-200 flex items-center justify-center w-14 h-14 text-2xl relative overflow-hidden"><div class="absolute inset-0 bg-rose-400 opacity-0 group-hover:opacity-20 transition-opacity"></div><i class="fas fa-play-circle transform group-hover:scale-110 transition-transform duration-300"></i></div><span class="mt-2 bg-rose-700/90 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md backdrop-blur-sm tracking-widest whitespace-nowrap border border-rose-500/50">快速指引</span></button>
+                 <button onclick="window.openQuickGuideModal()" class="flex flex-col items-center group transition-transform hover:-translate-y-1.5 outline-none cursor-pointer" title="觀看快速指引與教學影片">
+                     <div class="bg-gradient-to-b from-rose-50 to-rose-100 text-rose-500 rounded-full shadow-[0_8px_20px_rgba(244,63,94,0.45)] border-[3px] border-rose-200 flex items-center justify-center w-11 h-11 md:w-13 md:h-13 text-lg md:text-xl relative overflow-hidden">
+                         <div class="absolute inset-0 bg-rose-400 opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                         <i class="fas fa-play-circle transform group-hover:scale-110 transition-transform duration-300"></i>
+                     </div>
+                     <span class="mt-1 bg-rose-700/95 text-white text-[10px] md:text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-sm tracking-wider whitespace-nowrap border border-rose-400/50">快速指引</span>
+                 </button>
              </div>
         </section>
 
@@ -365,8 +494,10 @@
                         </button>
                         <div class="accordion-content p-4 pt-2 hidden">
                             <div class="grid grid-cols-2 gap-2 max-h-[45vh] overflow-y-auto custom-scrollbar pr-1">
-                                <a href="https://farmcmd.github.io/ESGT/eco_landscape.html" target="_blank" class="p-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-route text-base mb-1 opacity-90"></i>永續生態與農村文化互動導覽</a>
-                                <a href="https://farmcmd.github.io/testgame/" target="_blank" class="p-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px]"><i class="fas fa-vr-cardboard text-base mb-1 opacity-90"></i>沉浸生態導覽</a>
+                                <a href="https://farmcmd.github.io/ESGT/eco_landscape.html" target="_blank" rel="noopener noreferrer" class="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-mountain-sun text-base mb-1 opacity-90"></i>里山生態島</a>
+                                <a href="https://wayne2sky.github.io/satoyama-flipbooks/" target="_blank" rel="noopener noreferrer" class="p-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-book-open text-base mb-1 opacity-90"></i>里山電子書</a>
+                                <a href="https://agrics-citizen-science.web.app/index.html" target="_blank" rel="noopener noreferrer" class="p-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-microscope text-base mb-1 opacity-90"></i>公民科學</a>
+                                <a href="https://farmcmd.github.io/testgame/" target="_blank" rel="noopener noreferrer" class="p-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px]"><i class="fas fa-vr-cardboard text-base mb-1 opacity-90"></i>沉浸生態導覽</a>
                                 <a href="https://farmcmd.github.io/ESGT/soil_diy.html" target="_blank" class="p-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-flask text-base mb-1 opacity-90"></i>土壤教具DIY</a>
                                 <a href="https://farmcmd.github.io/ESGT/plum.html" target="_blank" class="p-2 bg-pink-500 hover:bg-pink-600 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-seedling text-base mb-1 opacity-90"></i>梅好時光</a>
                                 <a href="https://farmcmd.github.io/ESGT/Formosan.html" target="_blank" class="p-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center text-center min-h-[60px] cursor-pointer"><i class="fas fa-leaf text-base mb-1 opacity-90"></i>金線連</a>
@@ -653,14 +784,93 @@
         </div>
     </div>
 
-    <div id="export-options-modal" class="modal-overlay hidden"><div class="modal-content max-w-sm p-6 bg-white"><button onclick="window.closeModal('export-options-modal')">關閉</button><p>請選擇匯出</p><button id="btn-export-local">下載</button></div></div>
-    <div id="auth-modal" class="modal-overlay hidden"><div class="modal-content max-w-sm p-6"><button onclick="window.closeModal('auth-modal')" class="absolute top-4 right-4 text-gray-400">X</button><h3 id="auth-modal-title" class="font-bold text-lg mb-3"></h3><input type="password" id="auth-pwd-input" class="w-full border p-2 rounded mb-3"><button id="auth-confirm-btn" class="w-full bg-blue-600 text-white py-2 rounded font-bold">確認</button></div></div>
-    <div id="confirm-modal" class="modal-overlay hidden"><div class="modal-content max-w-sm p-6"><button onclick="window.closeModal('confirm-modal')">X</button><h3 id="confirm-modal-title"></h3><p id="confirm-modal-desc"></p><button id="confirm-ok-btn">確定</button></div></div>
-    <div id="custom-prompt-modal" class="modal-overlay hidden"><div class="modal-content"><h3 id="custom-prompt-title"></h3><input type="text" id="custom-prompt-input"><button id="custom-prompt-cancel">取消</button><button id="custom-prompt-confirm">確認</button></div></div>
-    <div id="chat-iframe-modal" class="modal-overlay hidden" style="z-index: 9950;"><div class="modal-content w-full max-w-md h-[92vh] p-0"><div class="bg-blue-600 text-white p-3 flex justify-between"><h3>小幫手</h3><button onclick="window.closeModal('chat-iframe-modal')">X</button></div><iframe id="chat-iframe" src="" class="w-full h-full"></iframe></div></div>
-    <div id="reward-verification-modal" class="modal-overlay hidden" style="z-index: 9999;"><div class="modal-content max-w-sm p-6 bg-white border-t-4 border-yellow-500 relative text-center shadow-2xl"><button class="close-button absolute top-4 right-4 text-gray-400" onclick="window.closeModal('reward-verification-modal')">X</button><h3 class="text-xl font-bold mb-2">旅程獎勵驗證</h3><input type="password" id="reward-verify-code" class="w-full p-3 border mb-4"><div class="flex flex-col gap-3"><button id="reward-verify-full-btn" onclick="window.verifyReward(1)" class="py-3 bg-yellow-500 text-white rounded-xl">確認驗證 (100%)</button><button id="reward-verify-tenth-btn" onclick="window.verifyReward(0.1)" class="py-3 bg-gray-100 rounded-xl">免驗證 (10%)</button></div></div></div>
+    <div id="export-options-modal" class="modal-overlay hidden" style="z-index: 9999;">
+        <div class="modal-content max-w-sm p-6 bg-white border-t-4 border-mori-forest rounded-2xl shadow-2xl relative text-center">
+            <button onclick="window.closeModal('export-options-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 outline-none"><i class="fas fa-times text-lg"></i></button>
+            <h3 class="font-bold text-lg text-gray-800 mb-3">請選擇匯出方式</h3>
+            <button id="btn-export-local" class="w-full py-2.5 bg-mori-forest hover:bg-mori-dark text-white rounded-xl font-bold shadow-sm transition">下載進度檔案</button>
+        </div>
+    </div>
+    <div id="auth-modal" class="modal-overlay hidden" style="z-index: 10050;">
+        <div class="modal-content max-w-sm p-6 bg-white border-t-4 border-blue-500 rounded-2xl shadow-2xl relative">
+            <button onclick="window.closeModal('auth-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 outline-none"><i class="fas fa-times text-lg"></i></button>
+            <h3 id="auth-modal-title" class="font-bold text-lg text-gray-800 mb-3"></h3>
+            <input type="password" id="auth-pwd-input" class="w-full border border-gray-200 p-2.5 rounded-xl mb-3 focus:outline-none focus:border-blue-500" placeholder="請輸入管理授權密碼">
+            <button id="auth-confirm-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-bold shadow-sm transition">確認驗證</button>
+        </div>
+    </div>
+    <div id="confirm-modal" class="modal-overlay hidden" style="z-index: 10050;">
+        <div class="modal-content max-w-sm p-6 bg-white border-t-4 border-mori-forest rounded-2xl shadow-2xl relative text-center">
+            <button onclick="window.closeModal('confirm-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 outline-none"><i class="fas fa-times text-lg"></i></button>
+            <h3 id="confirm-modal-title" class="font-bold text-lg text-gray-800 mb-2"></h3>
+            <p id="confirm-modal-desc" class="text-sm text-gray-600 mb-5 leading-relaxed"></p>
+            <div class="flex gap-2">
+                <button onclick="window.closeModal('confirm-modal')" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl font-bold text-sm transition">取消</button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 bg-mori-forest hover:bg-mori-dark text-white rounded-xl font-bold text-sm shadow-sm transition">確定</button>
+            </div>
+        </div>
+    </div>
+    <div id="custom-prompt-modal" class="modal-overlay hidden" style="z-index: 10050;">
+        <div class="modal-content max-w-sm p-6 bg-white border-t-4 border-mori-sage rounded-2xl shadow-2xl relative">
+            <h3 id="custom-prompt-title" class="font-bold text-base text-gray-800 mb-3"></h3>
+            <input type="text" id="custom-prompt-input" class="w-full border border-gray-200 p-2.5 rounded-xl mb-4 text-sm focus:outline-none focus:border-mori-forest">
+            <div class="flex gap-2">
+                <button id="custom-prompt-cancel" class="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl font-bold text-sm transition">取消</button>
+                <button id="custom-prompt-confirm" class="flex-1 py-2 bg-mori-forest hover:bg-mori-dark text-white rounded-xl font-bold text-sm shadow-sm transition">確認</button>
+            </div>
+        </div>
+    </div>
+    <!-- 🌟 內建互動式里山永續小幫手彈窗（修復原 chat.html 404 空檔問題） -->
+    <div id="chat-iframe-modal" class="modal-overlay hidden" style="z-index: 9950;">
+        <div class="modal-content w-full max-w-md max-h-[88vh] p-0 overflow-hidden bg-white rounded-2xl shadow-2xl border-t-4 border-blue-500 flex flex-col">
+            <div class="bg-gradient-to-r from-mori-forest to-mori-sage text-white px-4 py-3.5 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <img src="images/mascot_3d_guide.png" alt="里山小幫手" class="w-9 h-9 object-contain bg-white/15 rounded-full p-0.5">
+                    <div>
+                        <h3 class="font-black text-sm tracking-wide">探探里山永續小幫手</h3>
+                        <p class="text-[11px] text-white/80">快速操作導航・永續行動靈感庫</p>
+                    </div>
+                </div>
+                <button onclick="window.closeModal('chat-iframe-modal')" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition outline-none"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto custom-scrollbar space-y-4 text-left bg-[#F9FBF9] flex-1">
+                <div class="bg-white p-3.5 rounded-xl border border-emerald-100 shadow-sm">
+                    <p class="text-xs font-black text-mori-forest mb-1.5"><i class="fas fa-sparkles text-yellow-500 mr-1"></i>嗨！我是里山石虎小旅者，今天想探索什麼呢？</p>
+                    <p class="text-xs text-gray-600 leading-relaxed">您可以先在首頁頂端輸入<strong>「暱稱或姓名」</strong>（企業夥伴可點選<strong>「🌿 企業報到」</strong>綁定員工編號），接著選擇交通方式累積減碳里程與永續積分！</p>
+                </div>
+                <div>
+                    <p class="text-[11px] font-black text-gray-500 mb-2 tracking-wider"><i class="fas fa-compass text-mori-sage mr-1"></i>熱門功能快速前往</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="https://farmcmd.github.io/ESGT/eco_landscape.html" target="_blank" rel="noopener noreferrer" class="p-2.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center gap-2 transition"><i class="fas fa-mountain-sun text-emerald-600"></i>里山生態島</a>
+                        <a href="https://wayne2sky.github.io/satoyama-flipbooks/" target="_blank" rel="noopener noreferrer" class="p-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-xs font-bold text-amber-800 flex items-center gap-2 transition"><i class="fas fa-book-open text-amber-600"></i>里山電子書</a>
+                        <a href="https://agrics-citizen-science.web.app/index.html" target="_blank" rel="noopener noreferrer" class="p-2.5 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 rounded-xl text-xs font-bold text-cyan-800 flex items-center gap-2 transition"><i class="fas fa-microscope text-cyan-600"></i>公民科學</a>
+                        <a href="events.html" target="_blank" rel="noopener noreferrer" class="p-2.5 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-xs font-bold text-purple-800 flex items-center gap-2 transition"><i class="fas fa-robot text-purple-600"></i>Muse AI 活動提醒</a>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-[11px] font-black text-gray-500 mb-2 tracking-wider"><i class="fas fa-lightbulb text-amber-500 mr-1"></i>永續行動心得靈感（點擊一鍵帶入／複製）</p>
+                    <div class="space-y-2">
+                        <button type="button" onclick="window.applyHelperInspiration('今天搭乘共乘大眾運輸前往水里里山，沿途欣賞山城風光，實踐低碳減排旅遊！')" class="w-full text-left p-2.5 bg-white hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs text-gray-700 font-medium transition flex items-start gap-2"><i class="fas fa-bus text-mori-forest mt-0.5 shrink-0"></i><span>今天搭乘共乘大眾運輸前往水里里山，沿途欣賞山城風光，實踐低碳減排旅遊！</span></button>
+                        <button type="button" onclick="window.applyHelperInspiration('支持在地綠色保育與小農農產，自備環保袋與環保杯，為里山棲地保育盡一份心力。')" class="w-full text-left p-2.5 bg-white hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs text-gray-700 font-medium transition flex items-start gap-2"><i class="fas fa-seedling text-emerald-600 mt-0.5 shrink-0"></i><span>支持在地綠色保育與小農農產，自備環保袋與環保杯，為里山棲地保育盡一份心力。</span></button>
+                        <button type="button" onclick="window.applyHelperInspiration('透過里山生態島與公民科學紀錄微棲地物種，深入認識台灣淺山生態與農村文化價值。')" class="w-full text-left p-2.5 bg-white hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs text-gray-700 font-medium transition flex items-start gap-2"><i class="fas fa-leaf text-teal-600 mt-0.5 shrink-0"></i><span>透過里山生態島與公民科學紀錄微棲地物種，深入認識台灣淺山生態與農村文化價值。</span></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="reward-verification-modal" class="modal-overlay hidden" style="z-index: 9999;"><div class="modal-content max-w-sm p-6 bg-white border-t-4 border-yellow-500 relative text-center shadow-2xl"><button class="close-button absolute top-4 right-4 text-gray-400 hover:text-gray-600" onclick="window.closeModal('reward-verification-modal')"><i class="fas fa-times text-lg"></i></button><h3 class="text-xl font-bold mb-2">旅程獎勵驗證</h3><input type="password" id="reward-verify-code" class="w-full p-3 border rounded-xl mb-4 focus:outline-none focus:border-yellow-500" placeholder="請輸入旅程驗證碼"><div class="flex flex-col gap-3"><button id="reward-verify-full-btn" onclick="window.verifyReward(1)" class="py-3 bg-yellow-500 hover:bg-yellow-600 text-white font-bold rounded-xl transition">確認驗證 (100%)</button><button id="reward-verify-tenth-btn" onclick="window.verifyReward(0.1)" class="py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition">免驗證 (10%)</button></div></div></div>
     <div id="qr-scan-modal" class="modal-overlay hidden" style="z-index: 9999;"><div class="modal-content max-w-sm p-6"><button class="absolute top-4 right-4 text-gray-400 text-xl" onclick="window.closeScannerModal()"><i class="fas fa-times"></i></button><h3 class="text-xl font-bold mb-2 text-center text-mori-forest">掃描消費憑證</h3><div id="qr-reader" class="w-full bg-black min-h-[250px] mb-4 rounded-xl overflow-hidden shadow-inner"></div><div id="qr-success-buffer" class="hidden w-full bg-green-50 p-6 min-h-[250px] flex flex-col items-center justify-center rounded-xl border border-green-200"><i class="fas fa-check-circle text-5xl text-green-500 mb-4"></i><p class="font-bold text-green-800 mb-4">掃描成功！</p><button id="btn-confirm-scan" class="w-full py-3 bg-green-600 hover:bg-green-700 transition text-white font-bold rounded-xl shadow-md">領取積分</button></div></div></div>
-    <div id="main-lottery-auth-modal" class="fixed inset-0 bg-black/80 z-[99999] hidden items-center justify-center p-4"><div class="bg-white max-w-sm p-6"><button onclick="window.closeLotteryAuthModal()">X</button><h2>開獎中心安全登入</h2><input type="password" id="main-lottery-pwd" class="w-full p-3"><p id="main-lottery-error" class="hidden text-red-500">密碼錯誤</p><button onclick="window.verifyLotteryAuth()" class="w-full py-3 bg-yellow-500">確認</button></div></div>
+    <div id="main-lottery-auth-modal" class="fixed inset-0 bg-black/75 z-[99999] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm p-6 rounded-2xl shadow-2xl border-t-4 border-yellow-500 relative text-center">
+            <button onclick="window.closeLotteryAuthModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 outline-none"><i class="fas fa-times text-lg"></i></button>
+            <div class="w-12 h-12 bg-yellow-50 text-yellow-500 rounded-full flex items-center justify-center mx-auto mb-3 text-xl shadow-inner"><i class="fas fa-gift"></i></div>
+            <h2 class="text-lg font-black text-gray-800 mb-1">抽獎中心安全登入</h2>
+            <p class="text-xs text-gray-500 mb-4">請輸入活動主持人授權密碼以開啟開獎中心</p>
+            <input type="password" id="main-lottery-pwd" class="w-full p-3 border border-gray-200 rounded-xl mb-2 text-center font-mono tracking-widest focus:outline-none focus:border-yellow-500" placeholder="請輸入授權密碼" onkeydown="if(event.key==='Enter') window.verifyLotteryAuth()">
+            <p id="main-lottery-error" class="hidden text-xs font-bold text-red-500 mb-3"><i class="fas fa-exclamation-circle mr-1"></i>授權密碼錯誤，請重新確認</p>
+            <button onclick="window.verifyLotteryAuth()" class="w-full py-3 mt-2 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-500 hover:to-yellow-600 text-white font-bold rounded-xl shadow-md transition">確認進入抽獎中心</button>
+        </div>
+    </div>
 
     <!-- 🌟 快速指引 Modal (修改透明度與手風琴結構) -->
     <div id="quick-guide-modal" class="modal-overlay hidden" style="z-index: 9999; backdrop-filter: none; background: rgba(0,0,0,0.2);">
@@ -1145,10 +1355,7 @@
                     const data = docSnap.data();
                     window.guideVideos = data.videos || [];
                 } else {
-                    window.guideVideos = [
-                        { id: 'dQw4w9WgXcQ', title: '探探里山網站操作導覽 (預設範例)' },
-                        { id: 'jNQXAC9IVRw', title: '如何綁定企業員工專案 (預設範例)' }
-                    ];
+                    window.guideVideos = [];
                 }
                 if (!document.getElementById('quick-guide-modal').classList.contains('hidden')) { window.renderGuidePlaylist(); }
             }, errHandler);
@@ -1271,7 +1478,7 @@
                     map: window.mapInstance,
                     title: p.name,
                     label: { text: labelText, color: 'white', fontWeight: 'bold' },
-                    icon: `http://maps.google.com/mapfiles/ms/icons/${color}-dot.png`,
+                    icon: `https://maps.google.com/mapfiles/ms/icons/${color}-dot.png`,
                     animation: google.maps.Animation.DROP
                 });
                 window.mapMarkers.push(marker);
@@ -1791,13 +1998,33 @@
             window.openModal('dashboard-iframe-modal');
         };
 
-        // 開啟 AI 小幫手彈窗
+        // HTML 安全跳脫輔助函式，防止特殊字元破壞版面或 XSS
+        window.escapeHtml = function(str) {
+            return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        };
+
+        // 開啟里山永續小幫手彈窗（內建靈感庫與導覽捷徑）
         window.openChatModal = function() {
-            const iframe = document.getElementById('chat-iframe');
-            if (iframe && !iframe.getAttribute('src')) {
-                iframe.src = 'https://farmcmd.github.io/ESGT/chat.html';
-            }
             window.openModal('chat-iframe-modal');
+        };
+
+        // 一鍵套用永續行動心得靈感至輸入框或剪貼簿
+        window.applyHelperInspiration = function(text) {
+            const logInput = document.getElementById('sustainable-action-log');
+            if (logInput) {
+                logInput.value = text;
+                const accContent = logInput.closest('.accordion-content');
+                if (accContent && accContent.classList.contains('hidden')) {
+                    accContent.classList.remove('hidden');
+                }
+            }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            }
+            window.closeModal('chat-iframe-modal');
+            window.showToast('✨ 已為您帶入永續行動靈感！可於任務頁「永續行動心得」送出');
         };
 
         // 開啟最新抽獎活動列表彈窗
@@ -1835,6 +2062,19 @@
             window.openModal('latest-events-modal');
         };
 
+        window.openLotteryAuthModal = function() {
+            const m = document.getElementById('main-lottery-auth-modal');
+            const pwdInput = document.getElementById('main-lottery-pwd');
+            const errEl = document.getElementById('main-lottery-error');
+            if (pwdInput) pwdInput.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (m) {
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+                setTimeout(() => pwdInput?.focus(), 100);
+            }
+        };
+
         window.closeLotteryAuthModal = function() {
             const m = document.getElementById('main-lottery-auth-modal');
             if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
@@ -1846,7 +2086,7 @@
             if (pwdInput && (pwdInput.value === '545366' || pwdInput.value === 'mori2025' || pwdInput.value === '772059')) {
                 errEl?.classList.add('hidden');
                 window.closeLotteryAuthModal();
-                window.open('https://farmcmd.github.io/ESGT/lottery.html?auth=545366', '_blank');
+                window.open('lottery.html?auth=545366', '_blank', 'noopener,noreferrer');
             } else {
                 errEl?.classList.remove('hidden');
             }
@@ -2057,7 +2297,8 @@
             });
         };
 
-        window.openEarthLogGame = function() { window.location.href = 'https://farmcmd.github.io/ESGT/game.html'; };
+        // 向下相容舊版呼叫：統一導向里山生態島
+        window.openEarthLogGame = function() { window.open('https://farmcmd.github.io/ESGT/eco_landscape.html', '_blank', 'noopener,noreferrer'); };
         window.showToast = function(msg, isError = false) { const t = document.getElementById('custom-toast'); if (t) { t.textContent = msg; t.style.backgroundColor = isError ? '#EF4444' : 'rgba(31, 41, 55, 0.95)'; t.classList.add('show'); if(window.toastTimer) clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => { t.classList.remove('show'); }, 3500); } };
         window.requireAuth = function(title, requiredPwd, onSuccess) { document.getElementById('auth-modal-title').textContent = title; const input = document.getElementById('auth-pwd-input'); input.value = ''; const btn = document.getElementById('auth-confirm-btn'); btn.onclick = () => { if (input.value === requiredPwd || input.value === 'mori2025' || input.value === '772059') { window.closeModal('auth-modal'); onSuccess(); } else { window.showToast('❌ 密碼錯誤', true); } }; window.openModal('auth-modal'); setTimeout(() => input.focus(), 100); };
         window.requireConfirm = function(title, desc, onConfirm) { document.getElementById('confirm-modal-title').textContent = title; document.getElementById('confirm-modal-desc').innerHTML = desc; const btn = document.getElementById('confirm-ok-btn'); btn.onclick = () => { window.closeModal('confirm-modal'); onConfirm(); }; window.openModal('confirm-modal'); };
@@ -2070,7 +2311,14 @@
             container.innerHTML = ''; input.value = url; 
             try { new QRCode(container, { text: url, width: 160, height: 160, colorDark : "#3B82F6", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H }); } catch(e) { container.innerHTML = '<p class="text-sm text-red-400">產生失敗</p>'; } 
             const copyBtn = document.getElementById('share-modal-copy-btn'); 
-            copyBtn.onclick = () => { input.select(); document.execCommand('copy'); window.showToast('🔗 連結已複製！'); }; window.openModal('share-qrcode-modal'); 
+            copyBtn.onclick = () => {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(url).then(() => window.showToast('🔗 連結已複製至剪貼簿！')).catch(() => { input.select(); document.execCommand('copy'); window.showToast('🔗 連結已複製！'); });
+                } else {
+                    input.select(); document.execCommand('copy'); window.showToast('🔗 連結已複製！');
+                }
+            };
+            window.openModal('share-qrcode-modal'); 
         };
 
         window.html5QrCode = null; window.isQrScannerLocked = true;
@@ -2185,15 +2433,15 @@
         window.renderLogs=function(){
             const list=document.getElementById('logged-actions-list');if(!list)return;
             if(!state.activityLogs||state.activityLogs.length===0){list.innerHTML='<p class="text-xs text-gray-400 text-center py-2">尚無活動紀錄</p>';return;}
-            list.innerHTML=state.activityLogs.map(l=>`<div class="bg-white p-2 rounded text-xs border border-gray-100 mb-1 shadow-sm"><span class="text-[10px] text-mori-forest font-bold font-mono tracking-tight">${l.time}</span><br>${l.text}</div>`).join('');
+            list.innerHTML=state.activityLogs.map(l=>`<div class="bg-white p-2 rounded text-xs border border-gray-100 mb-1 shadow-sm"><span class="text-[10px] text-mori-forest font-bold font-mono tracking-tight">${window.escapeHtml(l.time)}</span><br>${window.escapeHtml(l.text)}</div>`).join('');
         };
 
         window.renderCheckoutHistory=function(){
             const list=document.getElementById('checkout-history-list');if(!list)return;
             if(!state.checkoutHistory||state.checkoutHistory.length===0){list.innerHTML='<p class="text-xs text-gray-400 text-center py-2">尚無結算紀錄</p>';return;}
             list.innerHTML=state.checkoutHistory.map(r=>{
-                let ticketsHtml=''; if(r.tickets&&r.tickets.length>0){ ticketsHtml=`<div class="mt-1.5 pt-1 border-t border-gray-100 flex flex-wrap gap-1">`+r.tickets.map(t=>`<span class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-1 py-0.5 rounded shadow-sm text-[9px] font-mono tracking-widest shrink-0">#${t}</span>`).join('')+`</div>`; }
-                return `<div class="bg-white p-2 rounded border border-yellow-100 shadow-sm mb-1"><div class="flex justify-between items-start"><p class="text-xs font-bold text-gray-700">${r.target}</p><span class="text-[9px] text-gray-400 font-mono tracking-tighter mt-0.5">${r.time||''}</span></div><p class="text-[10px] text-gray-500 mt-0.5">減碳 ${r.carbon}g | 綠消 $${r.green}</p>${ticketsHtml}</div>`;
+                let ticketsHtml=''; if(r.tickets&&r.tickets.length>0){ ticketsHtml=`<div class="mt-1.5 pt-1 border-t border-gray-100 flex flex-wrap gap-1">`+r.tickets.map(t=>`<span class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-1 py-0.5 rounded shadow-sm text-[9px] font-mono tracking-widest shrink-0">#${window.escapeHtml(t)}</span>`).join('')+`</div>`; }
+                return `<div class="bg-white p-2 rounded border border-yellow-100 shadow-sm mb-1"><div class="flex justify-between items-start"><p class="text-xs font-bold text-gray-700">${window.escapeHtml(r.target)}</p><span class="text-[9px] text-gray-400 font-mono tracking-tighter mt-0.5">${window.escapeHtml(r.time||'')}</span></div><p class="text-[10px] text-gray-500 mt-0.5">減碳 ${Number(r.carbon||0)}g | 綠消 $${Number(r.green||0)}</p>${ticketsHtml}</div>`;
             }).join('');
         };
 
@@ -2451,7 +2699,7 @@
                     window.addPointToRoute(event.data.poi);
                     window.closeModal('external-poi-modal');
                 }
-                if (event.data && event.data.action === 'SWITCH_TAB') { if (event.data.tab === 'gov') document.getElementById('tab-btn-gov')?.click(); else document.getElementById('tab-btn-ent')?.click(); }
+                if (event.data && event.data.action === 'SWITCH_TAB') { window.openDashboardModal(event.data.tab === 'gov' ? 'gov' : 'ent'); }
                 if (event.data && event.data.action === 'CLOSE_MODAL') { window.closeModal('dashboard-iframe-modal'); }
                 if (event.data && event.data.action === 'SYNC_FROM_DASHBOARD' && event.data.state) {
                     window._suppressIframeSync = true;
@@ -2484,7 +2732,7 @@
                     if (typeof event.data.heroIndex !== 'undefined') {
                         state.heroIndex = parseInt(event.data.heroIndex) || 0;
                         if (typeof event.data.totalScore !== 'undefined') { state.totalScore = parseInt(event.data.totalScore) || 0; }
-                        window.saveData(); window.updateDisplays(); window.showToast(`🌍 收到來自地球日誌的同步！勇者指數已更新為 ${state.heroIndex}`);
+                        window.saveData(); window.updateDisplays(); window.showToast(`🏝️ 收到來自里山生態島的同步！勇者指數已更新為 ${state.heroIndex}`);
                     }
                 }
                 if (event.data && event.data.action === 'SCROLL_TO_IFRAME') { const iframe = document.getElementById('dashboard-iframe'); if (iframe) { iframe.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
@@ -2512,8 +2760,31 @@
                 header.addEventListener('click', () => { const content = header.nextElementSibling; const icon = header.querySelector('i.fa-chevron-down'); content.classList.toggle('hidden'); if(icon) icon.style.transform = content.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)'; });
             });
             
-            document.getElementById('player-name')?.addEventListener('input', window.saveData);
-            document.getElementById('player-name')?.addEventListener('blur', () => { if(!state.playerName) { document.getElementById('player-name').value = '匿名旅者'; window.saveData(); } window.updateDisplays(); });
+            // 🌟 旅者輸入框點擊後自動隱藏 3D 可愛公仔提示（僅於使用者點擊／聚焦輸入框時才消失）
+            window.dismissTravelerMascot = function() {
+                const mascotEl = document.getElementById('traveler-mascot-guide');
+                if (!mascotEl || mascotEl.dataset.dismissed === 'true') return;
+                mascotEl.dataset.dismissed = 'true';
+                mascotEl.classList.add('mascot-dismissing');
+                setTimeout(() => {
+                    mascotEl.classList.add('hidden');
+                }, 360);
+            };
+
+            const playerNameInput = document.getElementById('player-name');
+            if (playerNameInput) {
+                playerNameInput.addEventListener('click', window.dismissTravelerMascot);
+                playerNameInput.addEventListener('pointerdown', window.dismissTravelerMascot);
+                playerNameInput.addEventListener('focus', window.dismissTravelerMascot);
+                playerNameInput.addEventListener('input', window.saveData);
+                playerNameInput.addEventListener('blur', () => {
+                    if (!state.playerName) {
+                        playerNameInput.value = '匿名旅者';
+                        window.saveData();
+                    }
+                    window.updateDisplays();
+                });
+            }
             
             document.getElementById('change-transport-button')?.addEventListener('click', () => { document.getElementById('mission-page').classList.add('hidden'); document.getElementById('homepage').classList.remove('hidden'); document.getElementById('transport-section').scrollIntoView({behavior: 'smooth'}); });
             document.getElementById('back-to-home')?.addEventListener('click', () => { document.getElementById('homepage').classList.remove('hidden'); document.getElementById('mission-page').classList.add('hidden'); });
@@ -2526,7 +2797,14 @@
             if (hash && hash.includes('-board-')) { const targetTab = hash.includes('ent-') ? 'ent' : 'gov'; window.openDashboardModal(targetTab); if (targetIframe) { setTimeout(() => { targetIframe.contentWindow.postMessage({ action: 'LOCATE_BOARD', hash: hash }, '*'); window.showToast('🎯 正在為您定位專屬計畫卡片...'); }, 1500); } }
 
             document.addEventListener('visibilitychange', () => {
-                if (document.hidden) { document.body.classList.add('power-save-mode'); if (typeof window.isCameraOn !== 'undefined' && window.isCameraOn) { if (typeof window.closeScannerModal === 'function') { window.closeScannerModal(); } } } else { document.body.classList.remove('power-save-mode'); }
+                if (document.hidden) {
+                    document.body.classList.add('power-save-mode');
+                    if (window.html5QrCode && window.html5QrCode.isScanning && typeof window.closeScannerModal === 'function') {
+                        window.closeScannerModal();
+                    }
+                } else {
+                    document.body.classList.remove('power-save-mode');
+                }
             });
         });
     </script>
